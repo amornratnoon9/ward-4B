@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบขอตารางเวร — หอผู้ป่วยสามัญ 4B</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f3}
+.app{max-width:1100px;margin:0 auto;padding:1rem}
+.hdr{text-align:center;margin-bottom:1rem}
+.hdr h1{font-size:19px;font-weight:600;margin-bottom:3px;color:#1a1a1a}
+.hdr p{font-size:12px;color:#666}
+.tabs{display:flex;gap:4px;margin-bottom:1rem;border-bottom:1px solid #e0e0e0;background:#fff;padding:.5rem .5rem 0}
+.tab{padding:7px 14px;border:none;background:none;cursor:pointer;font-size:13px;color:#666;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.active{color:#1a1a1a;font-weight:600;border-bottom:2px solid #1a1a1a}
+.panel{display:none}.panel.active{display:block}
+.card{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:1rem;margin-bottom:.8rem}
+.card h3{font-size:14px;font-weight:600;margin-bottom:.8rem}
+.fg{display:flex;flex-direction:column;gap:3px;margin-bottom:9px}
+.fg label{font-size:11px;color:#666}
+.fg select,.fg input{width:100%;padding:7px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;background:#fff}
+.fg textarea{resize:vertical;min-height:54px;font-family:Arial,sans-serif;font-size:13px;padding:7px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;width:100%}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.st{font-size:11px;font-weight:600;color:#666;margin:9px 0 5px;text-transform:uppercase;letter-spacing:.05em}
+.dgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:10px}
+.dc{border:1px solid #e0e0e0;border-radius:5px;padding:3px;text-align:center;cursor:pointer;font-size:11px;min-height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;user-select:none;position:relative}
+.dc:hover{background:#f5f5f5}
+.dc.s-off{background:#FCEBEB;border-color:#E24B4A;color:#501313;font-weight:600;box-shadow:0 0 0 1.5px #E24B4A}
+.dc.s-day{background:#FAEEDA;border-color:#BA7517;color:#412402;font-weight:600;box-shadow:0 0 0 1.5px #BA7517}
+.dc.s-night{background:#EEEDFE;border-color:#7F77DD;color:#3C3489;font-weight:600;box-shadow:0 0 0 1.5px #7F77DD}
+.dc.past{opacity:.35;pointer-events:none;cursor:default}
+.dc.om{opacity:.25;pointer-events:none}
+.dc.has-off{background:#FFF0F0;border-color:#F09595}
+.dc.has-day{background:#FFF8EC;border-color:#FAC775}
+.dc.has-night{background:#F5F3FF;border-color:#CECBF6}
+.dc.blocked{opacity:.4;pointer-events:none;cursor:not-allowed}
+.dc.blocked::after{content:'✕';position:absolute;font-size:10px;color:#A32D2D}
+.inds{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;margin-top:1px}
+.dot{width:4px;height:4px;border-radius:50%}
+.d-off{background:#E24B4A}.d-day{background:#BA7517}.d-night{background:#7F77DD}
+.ch{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px}
+.cl{text-align:center;font-size:10px;color:#666;padding:2px;font-weight:600}
+.leg{display:flex;gap:9px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.li{display:flex;align-items:center;gap:3px;font-size:11px}
+.ld{width:9px;height:9px;border-radius:2px}
+.ld.off{background:#FCEBEB;border:1px solid #E24B4A}
+.ld.day{background:#FAEEDA;border:1px solid #BA7517}
+.ld.night{background:#EEEDFE;border:1px solid #7F77DD}
+.btn{padding:7px 13px;border:1px solid #ccc;border-radius:6px;cursor:pointer;font-size:12px;background:#fff}
+.btn:hover{background:#f5f5f5}
+.bp{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.bp:hover{background:#333}
+.bd{border-color:#E24B4A;color:#A32D2D}.bd:hover{background:#FCEBEB}
+.bg{border-color:#1D9E75;color:#085041}.bg:hover{background:#E1F5EE}
+.bs{padding:3px 8px;font-size:11px}
+.al{padding:8px 11px;border-radius:6px;font-size:12px;margin-bottom:8px}
+.ae{background:#FCEBEB;border:1px solid #F09595;color:#791F1F}
+.as{background:#EAF3DE;border:1px solid #97C459;color:#27500A}
+.aw{background:#FAEEDA;border:1px solid #FAC775;color:#633806}
+.ai{background:#E6F1FB;border:1px solid #B5D4F4;color:#0C447C}
+.qb{margin-bottom:8px}
+.ql{display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px}
+.qt{height:5px;background:#eee;border-radius:3px;overflow:hidden}
+.qf{height:100%;border-radius:3px;transition:width .3s}
+.qf.ok{background:#1D9E75}.qf.wn{background:#EF9F27}.qf.fl{background:#E24B4A}
+.bx{padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600}
+.boff{background:#FCEBEB;color:#791F1F}
+.bday{background:#FAEEDA;color:#633806}
+.bnight{background:#EEEDFE;color:#3C3489}
+.bnurse{background:#E6F1FB;color:#0C447C}
+.baide{background:#FBEAF0;color:#72243E}
+.bapr{background:#EAF3DE;color:#27500A}
+.bcan{background:#F1EFE8;color:#5F5E5A}
+.tbt{display:flex;gap:5px;margin-bottom:7px}
+.tb{flex:1;padding:7px;border:1px solid #e0e0e0;border-radius:6px;cursor:pointer;font-size:12px;text-align:center;background:#fff}
+.tb:hover{background:#f5f5f5}
+.ta-off{background:#FCEBEB;border-color:#E24B4A;color:#791F1F;font-weight:600}
+.ta-day{background:#FAEEDA;border-color:#BA7517;color:#412402;font-weight:600}
+.ta-night{background:#EEEDFE;border-color:#7F77DD;color:#3C3489;font-weight:600}
+.mhn{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.mhn span{font-weight:600;font-size:13px;flex:1;text-align:center}
+.dtg{display:flex;flex-wrap:wrap;gap:3px;min-height:20px;margin-bottom:6px}
+.dt{padding:2px 6px;border-radius:4px;font-size:10px;display:flex;align-items:center;gap:2px}
+.dt.off{background:#FCEBEB;color:#791F1F}
+.dt.day{background:#FAEEDA;color:#633806}
+.dt.night{background:#EEEDFE;color:#3C3489}
+.dt button{background:none;border:none;cursor:pointer;font-size:11px;color:inherit;padding:0}
+.pc{border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;margin-bottom:7px}
+.pch{display:flex;align-items:center;gap:7px;padding:8px 10px;background:#f9f9f9}
+.pcb{padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.ss{display:flex;flex-direction:column;gap:3px}
+.sl{font-size:10px;font-weight:600;color:#666;text-transform:uppercase;letter-spacing:.04em}
+.cps{display:flex;flex-wrap:wrap;gap:3px}
+.cp{padding:2px 7px;border-radius:4px;font-size:11px}
+.cp-off{background:#FCEBEB;color:#791F1F;border:1px solid #F09595}
+.cp-day{background:#FAEEDA;color:#633806;border:1px solid #FAC775}
+.cp-night{background:#EEEDFE;color:#3C3489;border:1px solid #CECBF6}
+.nb{margin-top:2px;padding:5px 8px;background:#f9f9f9;border-radius:4px;font-size:11px;color:#666;border-left:2px solid #ccc}
+.nb span{color:#1a1a1a}
+.fr{display:flex;gap:6px;margin-bottom:.8rem;align-items:center;flex-wrap:wrap}
+.fr select{max-width:145px;padding:5px 8px;border:1px solid #ccc;border-radius:6px;font-size:12px}
+.cv{border:1px solid #e0e0e0;border-radius:5px;min-height:72px;padding:3px;font-size:10px;background:#fff}
+.cv .cn{font-size:11px;font-weight:600;margin-bottom:2px;color:#666}
+.cv.td .cn{background:#1a1a1a;color:#fff;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.ce{border-radius:3px;padding:1px 3px;margin-bottom:2px;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.ce.off{background:#FCEBEB;color:#791F1F}
+.ce.day{background:#FAEEDA;color:#633806}
+.ce.night{background:#EEEDFE;color:#3C3489}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:.8rem}
+.sc{background:#f5f5f5;border-radius:8px;padding:9px;text-align:center}
+.sc .v{font-size:20px;font-weight:600;display:block}
+.sc .l{font-size:10px;color:#666}
+.ltbl{width:100%;border-collapse:collapse;font-size:11px}
+.ltbl th{padding:5px 7px;text-align:left;background:#f5f5f5;font-weight:600;border-bottom:1px solid #e0e0e0}
+.ltbl td{padding:4px 7px;border-bottom:1px solid #e0e0e0;vertical-align:top}
+.ltbl tr:last-child td{border-bottom:none}
+.utbl{width:100%;border-collapse:collapse;font-size:11px}
+.utbl th{padding:5px 7px;text-align:left;background:#f5f5f5;font-weight:600;border-bottom:1px solid #e0e0e0}
+.utbl td{padding:5px 7px;border-bottom:1px solid #e0e0e0}
+.topbar{display:flex;align-items:center;gap:8px;margin-bottom:.8rem;padding:7px 11px;background:#f5f5f5;border-radius:8px;font-size:12px}
+.auth-wrap{max-width:360px;margin:2rem auto}
+.auth-tabs{display:flex;margin-bottom:1rem;border:1px solid #ccc;border-radius:8px;overflow:hidden}
+.auth-tab{flex:1;padding:8px;border:none;background:none;cursor:pointer;font-size:13px;text-align:center}
+.auth-tab.active{background:#1a1a1a;color:#fff}
+.pbadge{background:#FAEEDA;color:#633806;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:600;margin-left:4px}
+.closed-banner{background:#FCEBEB;border:1px solid #F09595;border-radius:10px;padding:1.5rem;text-align:center;margin-bottom:1rem}
+.closed-banner h2{font-size:16px;font-weight:600;color:#791F1F;margin-bottom:.4rem}
+.closed-banner p{font-size:12px;color:#A32D2D;line-height:1.6}
+.open-banner{background:#EAF3DE;border:1px solid #97C459;border-radius:8px;padding:8px 12px;font-size:12px;color:#27500A;margin-bottom:.8rem;display:flex;align-items:center;gap:8px}
+.rules-box{background:#f5f5f5;border-radius:8px;padding:9px 12px;font-size:11px;color:#666;margin-bottom:10px;line-height:1.7}
+.rules-box b{color:#1a1a1a}
+</style>
+</head>
+<body>
+<div class="app">
+<div id="auth-screen">
+  <div class="hdr"><h1>ระบบขอตารางเวร</h1><p>หอผู้ป่วยสามัญ 4B</p></div>
+  <div class="auth-wrap">
+    <div class="card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="at-li" onclick="atab('li')">เข้าสู่ระบบ</button>
+        <button class="auth-tab" id="at-rg" onclick="atab('rg')">ลงทะเบียน</button>
+      </div>
+      <div id="div-li">
+        <div class="fg"><label>Username</label><input type="text" id="li-u" placeholder="username" onkeydown="if(event.key==='Enter')doLogin()"></div>
+        <div class="fg" style="margin-bottom:12px"><label>รหัสผ่าน</label><input type="password" id="li-p" placeholder="password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+        <div id="li-al"></div>
+        <button class="btn bp" style="width:100%" onclick="doLogin()">เข้าสู่ระบบ</button>
+
+      </div>
+      <div id="div-rg" style="display:none">
+        <div class="frow">
+          <div class="fg"><label>ชื่อ-นามสกุล</label><input type="text" id="rg-n" placeholder="ชื่อ-นามสกุล"></div>
+          <div class="fg"><label>ประเภท</label><select id="rg-r"><option value="nurse">พยาบาล (RN)</option><option value="aide">ผู้ช่วยพยาบาล (PN)</option></select></div>
+        </div>
+        <div class="frow">
+          <div class="fg"><label>Username</label><input type="text" id="rg-u" placeholder="username"></div>
+          <div class="fg"><label>รหัสผ่าน</label><input type="password" id="rg-p" placeholder="รหัสผ่าน"></div>
+        </div>
+        <div id="rg-al"></div>
+        <button class="btn bp" style="width:100%" onclick="doRegister()">ลงทะเบียน</button>
+        <p style="font-size:11px;color:#666;margin-top:9px;text-align:center">บัญชีใหม่รอ Admin อนุมัติก่อนใช้งาน</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="main-screen" style="display:none">
+  <div class="hdr"><h1>ระบบขอตารางเวร</h1><p>หอผู้ป่วยสามัญ 4B · พยาบาล & ผู้ช่วยพยาบาล</p></div>
+  <div class="topbar">
+    <span id="tb-nm" style="font-weight:600"></span>
+    <span id="tb-rl" style="color:#666"></span>
+    <div style="flex:1"></div>
+    <button class="btn bs" onclick="doLogout()">ออกจากระบบ</button>
+  </div>
+  <div class="tabs">
+    <button class="tab active" id="tab-form" onclick="sw('form')">ขอเวร</button>
+    <button class="tab" id="tab-calendar" onclick="sw('calendar')">ปฏิทิน</button>
+    <button class="tab" id="tab-summary" onclick="sw('summary')">สรุปรายชื่อ</button>
+    <button class="tab" id="tab-log" onclick="sw('log')">ประวัติ</button>
+    <button class="tab" id="tab-admin" style="display:none" onclick="sw('admin')">จัดการ (Admin)<span id="pbadge"></span></button>
+  </div>
+  <div id="panel-form" class="panel active">
+    <div id="window-status-bar"></div>
+    <div id="form-outer"></div>
+    <div class="card"><h3>คำขอของฉัน</h3><div id="my-req-list"></div></div>
+  </div>
+  <div id="panel-calendar" class="panel">
+    <div class="card">
+      <div class="fr">
+        <select id="cal-rf" onchange="rcal()"><option value="all">ทุกประเภท</option><option value="nurse">RN</option><option value="aide">PN</option></select>
+        <select id="cal-tf" onchange="rcal()"><option value="all">ทุกเวร</option><option value="off">หยุด</option><option value="day">Day</option><option value="night">Night</option></select>
+        <div style="flex:1"></div>
+        <button class="btn bs" onclick="calPrev()">‹</button>
+        <span id="cal-title" style="font-weight:600;min-width:115px;text-align:center;font-size:13px"></span>
+        <button class="btn bs" onclick="calNext()">›</button>
+      </div>
+      <div class="ch"><div class="cl">อา</div><div class="cl">จ</div><div class="cl">อ</div><div class="cl">พ</div><div class="cl">พฤ</div><div class="cl">ศ</div><div class="cl">ส</div></div>
+      <div class="dgrid" id="cal-grid"></div>
+      <div class="leg" style="margin-top:7px"><div class="li"><div class="ld off"></div><span>หยุด</span></div><div class="li"><div class="ld day"></div><span>Day</span></div><div class="li"><div class="ld night"></div><span>Night</span></div></div>
+    </div>
+    <div class="card"><h3>โควต้าวันนี้</h3><div id="quota-today"></div></div>
+  </div>
+  <div id="panel-summary" class="panel">
+    <div class="card">
+      <div class="fr"><select id="sum-mf" onchange="rsum()"></select><select id="sum-rf" onchange="rsum()"><option value="all">ทุกประเภท</option><option value="nurse">RN</option><option value="aide">PN</option></select></div>
+      <div class="sg" id="sum-stats"></div><div id="sum-list"></div>
+    </div>
+  </div>
+  <div id="panel-log" class="panel">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><h3 style="margin:0;flex:1">ประวัติการขอ / ยกเลิก</h3><button class="btn bg bs" onclick="expXL()">Export Excel</button></div>
+      <div class="fr" style="margin-bottom:.5rem">
+        <select id="log-mf" onchange="rlog()"></select>
+        <select id="log-rf" onchange="rlog()"><option value="all">ทุกประเภท</option><option value="nurse">RN</option><option value="aide">PN</option></select>
+        <select id="log-sf" onchange="rlog()"><option value="all">ทุกสถานะ</option><option value="approved">อนุมัติ</option><option value="cancelled">ยกเลิก</option></select>
+      </div>
+      <div id="log-wrap" style="overflow-x:auto"></div>
+    </div>
+  </div>
+  <div id="panel-admin" class="panel">
+    <div class="card"><h3>รออนุมัติบัญชีใหม่</h3><div id="pending-list"></div></div>
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:.8rem">
+        <h3 style="margin:0;flex:1">คำขอเวรทั้งหมด (Admin)</h3>
+        <select id="admin-req-mf" onchange="renderAdminReqs()" style="font-size:11px;padding:4px 8px;border:1px solid #ccc;border-radius:6px"></select>
+        <select id="admin-req-sf" onchange="renderAdminReqs()" style="font-size:11px;padding:4px 8px;border:1px solid #ccc;border-radius:6px">
+          <option value="all">ทุกสถานะ</option>
+          <option value="approved">อนุมัติ</option>
+          <option value="cancelled">ยกเลิก</option>
+        </select>
+      </div>
+      <div id="admin-req-list"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:.8rem"><h3 style="margin:0;flex:1">บุคลากรทั้งหมด</h3><button class="btn bg" onclick="expXL()">Export Excel</button></div>
+      <div id="user-table"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script>
+// ===== Firebase Config =====
+firebase.initializeApp({ databaseURL: "https://ward-4b-default-rtdb.firebaseio.com" });
+const DB = firebase.database();
+
+const TODAY=new Date();
+const TM=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const TMS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const QUOTA={nurse:{off:3,day:7,night:6},aide:{off:3,day:4,night:4}};
+const MAX_CONSEC_OFF=9,MAX_CONSEC_SHIFT=3,CLOSE_START=10,CLOSE_END=20,MAX_ADV=2;
+
+// ===== Firebase save (แทน localStorage.setItem) =====
+function sv(k,v){
+  const key=k.replace(/\./g,'_');
+  DB.ref(key).set(v).catch(e=>console.error('sv error',e));
+}
+
+const ADMIN={id:'admin',username:'admin',password:'admin1234',name:'หัวหน้าหอผู้ป่วย',role:'admin',status:'active'};
+let users=[ADMIN];
+let reqs=[];
+let auditLogs=[];
+
+// ===== Realtime listeners — ทุก client เห็นข้อมูลเดียวกัน =====
+function startListeners(){
+  DB.ref('nw_users').on('value',snap=>{
+    const val=snap.val();
+    users=val?(Array.isArray(val)?val:Object.values(val)):[ADMIN];
+    if(!users.find(u=>u.id==='admin'))users.unshift(ADMIN);
+    upPending();
+    if(document.getElementById('panel-admin').classList.contains('active'))radmin();
+  });
+  DB.ref('nw_reqs').on('value',snap=>{
+    const val=snap.val();
+    reqs=val?(Array.isArray(val)?val:Object.values(val)):[];
+    if(CU){renderMyReqs();if(document.getElementById('form-outer').innerHTML.includes('mini-cal'))renderMiniCal();}
+    if(document.getElementById('panel-calendar').classList.contains('active'))rcal();
+    if(document.getElementById('panel-summary').classList.contains('active'))rsum();
+    if(document.getElementById('panel-log').classList.contains('active'))rlog();
+    if(document.getElementById('panel-admin').classList.contains('active'))renderAdminReqs();
+  });
+  DB.ref('nw_logs').on('value',snap=>{
+    const val=snap.val();
+    auditLogs=val?(Array.isArray(val)?val:Object.values(val)):[];
+    if(document.getElementById('panel-log').classList.contains('active'))rlog();
+  });
+}
+
+// ===== Init: สร้าง admin ถ้ายังไม่มีใน Firebase =====
+async function initFirebase(){
+  const snap=await DB.ref('nw_users').get();
+  if(!snap.exists()) await DB.ref('nw_users').set([ADMIN]);
+  startListeners();
+}
+
+let CU=null;
+let ST={type:'off',sel:[],miniY:TODAY.getFullYear(),miniM:TODAY.getMonth(),calY:TODAY.getFullYear(),calM:TODAY.getMonth()};
+
+function getMyDates(uid,type){const s=new Set();reqs.filter(r=>r.uid===uid&&r.status==='approved'&&r.type===type).forEach(r=>r.dates.forEach(d=>s.add(d)));return s;}
+function getMyAllDatesMap(uid){const m=new Map();reqs.filter(r=>r.uid===uid&&r.status==='approved').forEach(r=>r.dates.forEach(d=>m.set(d,r.type)));return m;}
+function checkOneTypePerDay(uid,key,wantType){
+  const map=getMyAllDatesMap(uid);if(!map.has(key))return{ok:true};
+  const ex=map.get(key);
+  if(ex===wantType)return{ok:false,msg:`วันที่ ${fs(key)} ขอประเภทนี้ไปแล้ว`};
+  return{ok:false,msg:`วันที่ ${fs(key)} มีคำขอ${ex==='off'?'หยุด':ex==='day'?'เวร Day':'เวร Night'}อยู่แล้ว — 1 วันขอได้เพียง 1 ประเภท`};
+}
+function calcConsec(datesSet){
+  const arr=[...datesSet].sort();if(!arr.length)return 0;
+  let max=1,cur=1;
+  for(let i=1;i<arr.length;i++){const diff=(new Date(arr[i])-new Date(arr[i-1]))/86400000;if(diff===1){cur++;max=Math.max(max,cur);}else if(diff>1)cur=1;}
+  return arr.length===1?1:max;
+}
+function checkConsecOff(uid,newDates){const combined=new Set([...getMyDates(uid,'off'),...newDates]);const run=calcConsec(combined);return{ok:run<=MAX_CONSEC_OFF,maxRun:run};}
+function checkConsecShift(uid,type,newDates){if(type==='off')return{ok:true,maxRun:0};const combined=new Set([...getMyDates(uid,type),...newDates]);const run=calcConsec(combined);return{ok:run<=MAX_CONSEC_SHIFT,maxRun:run};}
+function validateAddDate(key){
+  const used=getUsed(key,ST.type,CU.role),maxQ=QUOTA[CU.role][ST.type];
+  if(used>=maxQ)return{ok:false,msg:`โควต้า${ST.type==='off'?'หยุด':ST.type==='day'?'Day':'Night'}วันที่ ${fs(key)} เต็มแล้ว (${used}/${maxQ})`};
+  const r1=checkOneTypePerDay(CU.id,key,ST.type);if(!r1.ok)return{ok:false,msg:r1.msg};
+  const trial=[...ST.sel,key];
+  if(ST.type==='off'){const r=checkConsecOff(CU.id,trial);if(!r.ok)return{ok:false,msg:`วันหยุดต่อเนื่องรวม ${r.maxRun} วัน เกินขีดจำกัด ${MAX_CONSEC_OFF} วัน`};}
+  if(ST.type==='day'||ST.type==='night'){const r=checkConsecShift(CU.id,ST.type,trial);if(!r.ok)return{ok:false,msg:`เวร${ST.type==='day'?'Day':'Night'} ต่อเนื่องรวม ${r.maxRun} วัน เกินขีดจำกัด ${MAX_CONSEC_SHIFT} วัน`};}
+  return{ok:true};
+}
+function getBlockedDates(y,m){
+  const blocked=new Set();const days=new Date(y,m+1,0).getDate();
+  for(let d=1;d<=days;d++){
+    const key=dk(y,m,d);if(ST.sel.includes(key))continue;
+    const map=getMyAllDatesMap(CU.id);
+    if(map.has(key)&&map.get(key)!==ST.type){blocked.add(key);continue;}
+    // quota blocked check
+    const usedNow=getUsed(key,ST.type,CU.role);
+    if(usedNow>=QUOTA[CU.role][ST.type]&&!ST.sel.includes(key)){blocked.add(key);continue;}
+    if(ST.type==='day'||ST.type==='night'){if(!checkConsecShift(CU.id,ST.type,[...ST.sel,key]).ok){blocked.add(key);continue;}}
+    if(ST.type==='off'){if(!checkConsecOff(CU.id,[...ST.sel,key]).ok){blocked.add(key);continue;}}
+  }
+  return blocked;
+}
+function isSystemClosed(){const d=TODAY.getDate();return d>=CLOSE_START&&d<=CLOSE_END;}
+function nextOpenDate(){return new Date(TODAY.getFullYear(),TODAY.getMonth(),CLOSE_END+1);}
+function isMonthAllowed(y,m){const diff=(y-TODAY.getFullYear())*12+(m-TODAY.getMonth());return diff>=1&&diff<=MAX_ADV;}
+function getAllowedMonths(){
+  const list=[];
+  for(let i=1;i<=MAX_ADV;i++){let mo=(TODAY.getMonth()+i)%12,yr=TODAY.getFullYear()+Math.floor((TODAY.getMonth()+i)/12);list.push({y:yr,m:mo,label:TM[mo]+' '+(yr+543)});}
+  return list;
+}
+function atab(t){
+  document.getElementById('div-li').style.display=t==='li'?'block':'none';
+  document.getElementById('div-rg').style.display=t==='rg'?'block':'none';
+  document.getElementById('at-li').className='auth-tab'+(t==='li'?' active':'');
+  document.getElementById('at-rg').className='auth-tab'+(t==='rg'?' active':'');
+}
+function doLogin(){
+  const u=document.getElementById('li-u').value.trim(),p=document.getElementById('li-p').value;
+  const f=users.find(x=>x.username===u&&x.password===p);
+  const el=document.getElementById('li-al');
+  if(!f){el.innerHTML='<div class="al ae">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</div>';return;}
+  if(f.status==='pending'){el.innerHTML='<div class="al aw">บัญชีรอ Admin อนุมัติอยู่</div>';return;}
+  if(f.status==='disabled'){el.innerHTML='<div class="al ae">บัญชีนี้ถูกปิดใช้งาน</div>';return;}
+  CU=f;
+  document.getElementById('auth-screen').style.display='none';
+  document.getElementById('main-screen').style.display='block';
+  document.getElementById('tb-nm').textContent=f.name;
+  document.getElementById('tb-rl').textContent=f.role==='admin'?'(Admin)':f.role==='nurse'?'พยาบาล (RN)':'ผู้ช่วยพยาบาล (PN)';
+  if(f.role==='admin')document.getElementById('tab-admin').style.display='';
+  initMainApp();
+}
+function doRegister(){
+  const name=document.getElementById('rg-n').value.trim(),role=document.getElementById('rg-r').value;
+  const username=document.getElementById('rg-u').value.trim(),pass=document.getElementById('rg-p').value;
+  const el=document.getElementById('rg-al');
+  if(!name||!username||!pass){el.innerHTML='<div class="al ae">กรุณากรอกข้อมูลให้ครบ</div>';return;}
+  if(pass.length<4){el.innerHTML='<div class="al ae">รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร</div>';return;}
+  if(users.find(u=>u.username===username)){el.innerHTML='<div class="al ae">Username นี้มีอยู่แล้ว</div>';return;}
+  users.push({id:'u'+Date.now(),username,password:pass,name,role,status:'pending'});
+  sv('nw_users',users);
+  el.innerHTML='<div class="al as">ลงทะเบียนสำเร็จ! รอ Admin อนุมัติก่อนใช้งาน</div>';
+  document.getElementById('rg-n').value='';document.getElementById('rg-u').value='';document.getElementById('rg-p').value='';
+}
+function doLogout(){
+  CU=null;ST={type:'off',sel:[],miniY:TODAY.getFullYear(),miniM:TODAY.getMonth(),calY:TODAY.getFullYear(),calM:TODAY.getMonth()};
+  document.getElementById('auth-screen').style.display='block';
+  document.getElementById('main-screen').style.display='none';
+  document.getElementById('li-u').value='';document.getElementById('li-p').value='';
+  document.getElementById('li-al').innerHTML='';
+  document.getElementById('tab-admin').style.display='none';
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-form').classList.add('active');
+  document.getElementById('panel-form').classList.add('active');
+}
+function initMainApp(){
+  ST={type:'off',sel:[],miniY:TODAY.getFullYear(),miniM:TODAY.getMonth(),calY:TODAY.getFullYear(),calM:TODAY.getMonth()};
+  ['sum-mf','log-mf'].forEach(id=>{
+    const s=document.getElementById(id);s.innerHTML='';
+    TM.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m+' '+(TODAY.getFullYear()+543);s.appendChild(o);});
+    s.value=TODAY.getMonth();
+  });
+  renderWindowStatus();buildFormPanel();renderMyReqs();upPending();sw('form');
+}
+function renderWindowStatus(){
+  const el=document.getElementById('window-status-bar');if(!el)return;
+  if(CU&&CU.role==='admin'){el.innerHTML='';return;}
+  const d=TODAY.getDate(),m=TODAY.getMonth(),y=TODAY.getFullYear();
+  if(isSystemClosed()){
+    const next=nextOpenDate();
+    el.innerHTML=`<div class="closed-banner"><div style="font-size:28px;margin-bottom:.4rem">🔒</div>
+      <h2>ระบบขอเวรปิดชั่วคราว</h2>
+      <p>ช่วงปิด: วันที่ <b>${CLOSE_START}–${CLOSE_END}</b> ของทุกเดือน<br>
+      วันนี้ ${d} ${TM[m]} ${y+543} · จะเปิดอีกครั้ง <b>${next.getDate()} ${TM[next.getMonth()]} ${next.getFullYear()+543}</b></p>
+    </div>`;
+  } else {
+    const allowed=getAllowedMonths(),closeIn=CLOSE_START-d;
+    el.innerHTML=`<div class="open-banner"><span style="font-size:15px">🟢</span>
+      <div>ระบบเปิด · ขอได้: <b>${allowed.map(x=>x.label).join(', ')}</b>
+      ${closeIn>0?` · ระบบปิดอีก <b>${closeIn} วัน</b>`:''}
+      </div></div>`;
+  }
+}
+function buildFormPanel(){
+  const outer=document.getElementById('form-outer');
+  if(!CU||CU.role==='admin'){outer.innerHTML='<div class="card"><p style="font-size:12px;color:#666">Admin ไม่สามารถขอเวรได้</p></div>';return;}
+  if(isSystemClosed()){outer.innerHTML='';return;}
+  const allowed=getAllowedMonths();
+  if(!allowed.length){outer.innerHTML='<div class="card"><div class="al aw">ไม่มีเดือนที่สามารถขอเวรได้</div></div>';return;}
+  ST.miniY=allowed[0].y;ST.miniM=allowed[0].m;
+  let mOpts='';allowed.forEach((a,i)=>mOpts+=`<option value="${a.m}:${a.y}"${i===0?' selected':''}>${a.label}</option>`);
+  outer.innerHTML=`<div class="card"><h3>ขอเวร</h3>
+    <div style="display:flex;gap:7px;align-items:center;padding:7px 10px;background:#f5f5f5;border-radius:8px;font-size:12px;margin-bottom:10px">
+      <span class="bx ${CU.role==='nurse'?'bnurse':'baide'}">${CU.role==='nurse'?'RN':'PN'}</span>
+      <span style="font-weight:600">${CU.name}</span>
+    </div>
+    <div class="rules-box">เงื่อนไข: <b>1 วัน ขอได้ 1 ประเภทเท่านั้น</b> · หยุดต่อเนื่อง ≤ <b>${MAX_CONSEC_OFF} วัน</b> · Day/Night ต่อเนื่อง ≤ <b>${MAX_CONSEC_SHIFT} วัน</b> · ✕ = เพิ่มไม่ได้</div>
+    <div class="fg"><label>เดือนที่ต้องการขอ</label><select id="f-ym" onchange="onYMChange()">${mOpts}</select></div>
+    <div class="st">ประเภทคำขอ</div>
+    <div class="tbt">
+      <div class="tb ta-off" id="tb-off" onclick="setType('off')">หยุด</div>
+      <div class="tb" id="tb-day" onclick="setType('day')">เวร Day</div>
+      <div class="tb" id="tb-night" onclick="setType('night')">เวร Night</div>
+    </div>
+    <div id="quota-info"></div><div id="consec-info"></div><div id="form-alert"></div>
+    <div class="st">เลือกวันที่ <span style="font-weight:400;text-transform:none;font-size:10px">(คลิกเลือก / คลิกซ้ำยกเลิก)</span></div>
+    <div class="leg"><div class="li"><div class="ld off"></div><span>หยุด</span></div><div class="li"><div class="ld day"></div><span>Day</span></div><div class="li"><div class="ld night"></div><span>Night</span></div></div>
+    <div class="mhn"><button class="btn bs" onclick="miniPrev()">‹</button><span id="mini-title"></span><button class="btn bs" onclick="miniNext()">›</button></div>
+    <div class="ch"><div class="cl">อา</div><div class="cl">จ</div><div class="cl">อ</div><div class="cl">พ</div><div class="cl">พฤ</div><div class="cl">ศ</div><div class="cl">ส</div></div>
+    <div class="dgrid" id="mini-cal"></div>
+    <div id="sel-preview-wrap" style="display:none"><div class="st">วันที่เลือก</div><div class="dtg" id="sel-preview"></div></div>
+    <div class="st">หมายเหตุ / เหตุผล</div>
+    <div class="fg"><textarea id="note-txt" placeholder="ระบุหมายเหตุ (ถ้ามี)"></textarea></div>
+    <div style="display:flex;gap:7px;justify-content:flex-end;margin-top:6px">
+      <button class="btn bd" onclick="clearAll()">ล้างทั้งหมด</button>
+      <button class="btn bp" onclick="submitReq()">ยืนยันคำขอ</button>
+    </div></div>`;
+  renderQuotaInfo();renderConsecInfo();renderMiniCal();
+}
+function onYMChange(){const val=document.getElementById('f-ym').value.split(':');ST.miniM=parseInt(val[0]);ST.miniY=parseInt(val[1]);ST.sel=[];renderMiniCal();renderSelPreview();renderConsecInfo();}
+function setType(t){ST.type=t;ST.sel=[];['off','day','night'].forEach(x=>{const el=document.getElementById('tb-'+x);if(el)el.className='tb'+(t===x?' ta-'+t:'');});renderQuotaInfo();renderConsecInfo();renderMiniCal();renderSelPreview();}
+function dk(y,m,d){return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+function fs(key){const p=key.split('-');return parseInt(p[2])+' '+TMS[parseInt(p[1])-1];}
+function getUsed(ds,tp,role){
+  // ถ้าส่ง role มา = นับเฉพาะ role นั้น (แยก RN กับ PN)
+  if(role){return reqs.filter(r=>r.status==='approved'&&r.type===tp&&r.role===role&&r.dates.includes(ds)).length;}
+  // ไม่ส่ง role = นับรวมทุกคน (ใช้แสดงจุดสัญลักษณ์ในปฏิทิน)
+  return reqs.filter(r=>r.status==='approved'&&r.type===tp&&r.dates.includes(ds)).length;
+}
+function renderQuotaInfo(){
+  const el=document.getElementById('quota-info');if(!el||!CU||CU.role==='admin')return;
+  const ds=dk(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()),lim=QUOTA[CU.role];
+  function bar(label,type,max){const used=getUsed(ds,type,CU.role),pct=Math.min(100,Math.round(used/max*100)),cls=pct>=100?'fl':pct>=80?'wn':'ok';
+    return `<div class="qb"><div class="ql"><span>${label}</span><span>${used}/${max}</span></div><div class="qt"><div class="qf ${cls}" style="width:${pct}%"></div></div></div>`;}
+  el.innerHTML='<div class="st">โควต้าวันนี้</div>'+bar('หยุด','off',lim.off)+bar('Day','day',lim.day)+bar('Night','night',lim.night);
+}
+function renderConsecInfo(){
+  const el=document.getElementById('consec-info');if(!el||!CU||CU.role==='admin')return;
+  const parts=[];
+  if(ST.type==='off'){const combined=new Set([...getMyDates(CU.id,'off'),...ST.sel]);const run=calcConsec(combined);if(combined.size>0)parts.push(`หยุดต่อเนื่องสูงสุด: <b>${run}/${MAX_CONSEC_OFF} วัน</b>`);}
+  if(ST.type==='day'||ST.type==='night'){const lbl=ST.type==='day'?'Day':'Night';const r=checkConsecShift(CU.id,ST.type,ST.sel);const ex=getMyDates(CU.id,ST.type);if(ex.size>0||ST.sel.length>0)parts.push(`${lbl} ต่อเนื่องสูงสุด: <b>${r.maxRun||ST.sel.length}/${MAX_CONSEC_SHIFT} วัน</b>`);}
+  if(!parts.length){el.innerHTML='';return;}
+  const r2=ST.type==='off'?checkConsecOff(CU.id,ST.sel):checkConsecShift(CU.id,ST.type,ST.sel);
+  const cls=!r2.ok?'ae':r2.maxRun>=(ST.type==='off'?MAX_CONSEC_OFF:MAX_CONSEC_SHIFT)?'aw':'ai';
+  el.innerHTML=`<div class="al ${cls}" style="margin-bottom:6px">${parts.join(' · ')}</div>`;
+}
+function renderMiniCal(){
+  const el=document.getElementById('mini-cal'),title=document.getElementById('mini-title');
+  if(!el||!title)return;
+  const m=ST.miniM,y=ST.miniY;
+  title.textContent=TM[m]+' '+(y+543);
+  if(!isMonthAllowed(y,m)){el.innerHTML='<div style="grid-column:span 7;text-align:center;font-size:11px;color:#666;padding:.5rem">เดือนนี้ไม่อยู่ในช่วงที่ขอได้</div>';return;}
+  const blocked=getBlockedDates(y,m),allMap=getMyAllDatesMap(CU.id);
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  el.innerHTML='';
+  for(let i=0;i<first;i++){const d=document.createElement('div');d.className='dc om';el.appendChild(d);}
+  for(let d=1;d<=days;d++){
+    const key=dk(y,m,d),isSel=ST.sel.includes(key),isBlocked=blocked.has(key),exT=allMap.has(key)?allMap.get(key):null;
+    const cell=document.createElement('div');
+    let cls='dc';
+    if(isSel)cls+=' s-'+ST.type;
+    else if(isBlocked)cls+=' blocked';
+    else if(exT)cls+=' has-'+exT;
+    cell.className=cls;
+    if(exT&&!isSel)cell.title=`ขอ${exT==='off'?'หยุด':exT==='day'?'เวร Day':'เวร Night'}แล้ว`;
+    if(isBlocked)cell.title='ไม่สามารถเลือกได้';
+    const numEl=document.createElement('div');numEl.style.cssText='font-size:12px;line-height:1.2';numEl.textContent=d;cell.appendChild(numEl);
+    const indEl=document.createElement('div');indEl.className='inds';
+    ['off','day','night'].forEach(t=>{if(getUsed(key,t)>0){const dot=document.createElement('div');dot.className='dot d-'+t;indEl.appendChild(dot);}});
+    cell.appendChild(indEl);
+    if(!isBlocked)cell.addEventListener('click',(function(k){return function(){toggleDate(k);};})(key));
+    el.appendChild(cell);
+  }
+}
+function miniPrev(){ST.miniM--;if(ST.miniM<0){ST.miniM=11;ST.miniY--;}renderMiniCal();}
+function miniNext(){ST.miniM++;if(ST.miniM>11){ST.miniM=0;ST.miniY++;}renderMiniCal();}
+function toggleDate(key){
+  if(isSystemClosed()){showFormAlert('ระบบปิดรับคำขอในช่วงวันที่ '+CLOSE_START+'–'+CLOSE_END,'ae');return;}
+  const p=key.split('-');if(!isMonthAllowed(parseInt(p[0]),parseInt(p[1])-1)){showFormAlert('ขอได้ล่วงหน้าสูงสุด '+MAX_ADV+' เดือนเท่านั้น','ae');return;}
+  const idx=ST.sel.indexOf(key);
+  if(idx>=0){ST.sel.splice(idx,1);}
+  else{const v=validateAddDate(key);if(!v.ok){showFormAlert(v.msg,'ae');return;}ST.sel.push(key);ST.sel.sort();}
+  renderMiniCal();renderSelPreview();renderConsecInfo();clearFormAlert();
+}
+function renderSelPreview(){
+  const wrap=document.getElementById('sel-preview-wrap'),pre=document.getElementById('sel-preview');
+  if(!wrap||!pre)return;
+  if(!ST.sel.length){wrap.style.display='none';pre.innerHTML='';return;}
+  wrap.style.display='block';
+  pre.innerHTML=ST.sel.map(d=>`<div class="dt ${ST.type}">${fs(d)}<button onclick="removeDate('${d}')">×</button></div>`).join('');
+}
+function removeDate(k){const i=ST.sel.indexOf(k);if(i>=0)ST.sel.splice(i,1);renderMiniCal();renderSelPreview();renderConsecInfo();}
+function clearAll(){ST.sel=[];const n=document.getElementById('note-txt');if(n)n.value='';renderMiniCal();renderSelPreview();renderConsecInfo();clearFormAlert();}
+function showFormAlert(msg,cls='ae'){const el=document.getElementById('form-alert');if(el)el.innerHTML=`<div class="al ${cls}">${msg}</div>`;}
+function clearFormAlert(){const el=document.getElementById('form-alert');if(el)el.innerHTML='';}
+function submitReq(){
+  if(!CU||CU.role==='admin')return;
+  if(isSystemClosed()){showFormAlert('ระบบปิดรับคำขอ','ae');return;}
+  if(!ST.sel.length){showFormAlert('กรุณาเลือกวันที่อย่างน้อย 1 วัน','ae');return;}
+  for(const key of ST.sel){
+    const p=key.split('-');if(!isMonthAllowed(parseInt(p[0]),parseInt(p[1])-1)){showFormAlert('มีวันที่อยู่นอกช่วงที่อนุญาต','ae');return;}
+    const map=getMyAllDatesMap(CU.id);if(map.has(key)&&map.get(key)!==ST.type){showFormAlert(`วันที่ ${fs(key)} มีคำขอประเภทอื่นอยู่แล้ว`,'ae');return;}
+  }
+  if(ST.type==='off'){const r=checkConsecOff(CU.id,ST.sel);if(!r.ok){showFormAlert(`วันหยุดต่อเนื่องรวม ${r.maxRun} วัน เกิน ${MAX_CONSEC_OFF} วัน`,'ae');return;}}
+  if(ST.type==='day'||ST.type==='night'){const r=checkConsecShift(CU.id,ST.type,ST.sel);if(!r.ok){showFormAlert(`เวร${ST.type==='day'?'Day':'Night'} ต่อเนื่องรวม ${r.maxRun} วัน เกิน ${MAX_CONSEC_SHIFT} วัน`,'ae');return;}}
+  const note=(document.getElementById('note-txt').value||'').trim();
+  const now=new Date().toISOString();
+  const req={id:'R'+Date.now(),uid:CU.id,name:CU.name,role:CU.role,type:ST.type,dates:[...ST.sel],note,status:'approved',createdAt:now,approvedAt:now};
+  reqs.push(req);sv('nw_reqs',reqs);
+  auditLogs.push({id:'L'+Date.now(),act:'ขอเวร',rid:req.id,uid:CU.id,name:CU.name,role:CU.role,type:ST.type,dates:[...ST.sel],note,status:'approved',ts:now});
+  sv('nw_logs',auditLogs);
+  showFormAlert(`อนุมัติอัตโนมัติ! ขอ${ST.type==='off'?'หยุด':ST.type==='day'?'เวร Day':'เวร Night'} ${ST.sel.length} วัน เรียบร้อย`,'as');
+  ST.sel=[];const n=document.getElementById('note-txt');if(n)n.value='';
+  renderMiniCal();renderSelPreview();renderConsecInfo();renderQuotaInfo();renderMyReqs();
+}
+function renderMyReqs(){
+  const el=document.getElementById('my-req-list');if(!el||!CU)return;
+  const list=reqs.filter(r=>r.uid===CU.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  if(!list.length){el.innerHTML='<p style="color:#666;font-size:12px">ยังไม่มีคำขอ</p>';return;}
+  el.innerHTML=list.map(r=>`
+    <div style="display:flex;align-items:flex-start;gap:6px;padding:7px 9px;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:5px;font-size:11px;flex-wrap:wrap">
+      <span class="bx b${r.type}">${r.type==='off'?'หยุด':r.type==='day'?'Day':'Night'}</span>
+      <span class="bx b${r.status==='approved'?'apr':'can'}">${r.status==='approved'?'อนุมัติ':'ยกเลิก'}</span>
+      <div style="flex:1;min-width:0"><div>${r.dates.map(d=>fs(d)).join(', ')}</div>${r.note?`<div style="font-size:10px;color:#666;margin-top:2px">หมายเหตุ: ${r.note}</div>`:''}</div>
+      ${r.status==='approved'?`<button class="btn bs bd" onclick="cancelReq('${r.id}')">ยกเลิก</button>`:''}
+    </div>`).join('');
+}
+function cancelReq(id){
+  const r=reqs.find(x=>x.id===id);if(!r||r.uid!==CU.id)return;
+  r.status='cancelled';r.cancelledAt=new Date().toISOString();sv('nw_reqs',reqs);
+  auditLogs.push({id:'L'+Date.now(),act:'ยกเลิก',rid:r.id,uid:CU.id,name:CU.name,role:CU.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',ts:new Date().toISOString()});
+  sv('nw_logs',auditLogs);showFormAlert('ยกเลิกคำขอแล้ว','as');renderMiniCal();renderQuotaInfo();renderConsecInfo();renderMyReqs();
+}
+function calPrev(){ST.calM--;if(ST.calM<0){ST.calM=11;ST.calY--;}rcal();}
+function calNext(){ST.calM++;if(ST.calM>11){ST.calM=0;ST.calY++;}rcal();}
+function rcal(){
+  const y=ST.calY,m=ST.calM;
+  document.getElementById('cal-title').textContent=TM[m]+' '+(y+543);
+  const rf=document.getElementById('cal-rf').value,tf=document.getElementById('cal-tf').value;
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  const g=document.getElementById('cal-grid');g.innerHTML='';
+  for(let i=0;i<first;i++){const d=document.createElement('div');d.className='cv';d.style.opacity='.2';g.appendChild(d);}
+  for(let d=1;d<=days;d++){
+    const key=dk(y,m,d),isT=y===TODAY.getFullYear()&&m===TODAY.getMonth()&&d===TODAY.getDate();
+    const cell=document.createElement('div');cell.className='cv'+(isT?' td':'');
+    const cn=document.createElement('div');cn.className='cn';cn.textContent=d;cell.appendChild(cn);
+    const types=tf==='all'?['off','day','night']:[tf];
+    types.forEach(t=>{const rs=reqs.filter(r=>r.status==='approved'&&(rf==='all'||r.role===rf)&&r.type===t&&r.dates.includes(key));
+      if(rs.length){const e=document.createElement('div');e.className='ce '+t;e.textContent=`${t==='off'?'หยุด':t==='day'?'Day':'Night'}: ${rs.length}`;e.title=rs.map(r=>r.name).join(', ');cell.appendChild(e);}});
+    g.appendChild(cell);
+  }
+  const key2=dk(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()),el=document.getElementById('quota-today');
+  function qr(l,t,role,mx){const u=t==='off'?reqs.filter(r=>r.status==='approved'&&r.role===role&&r.type===t&&r.dates.includes(key2)).length:reqs.filter(r=>r.status==='approved'&&r.type===t&&r.dates.includes(key2)).length,pct=Math.min(100,Math.round(u/mx*100)),c=pct>=100?'fl':pct>=80?'wn':'ok';
+    return `<div class="qb"><div class="ql"><span>${l}</span><span>${u}/${mx}</span></div><div class="qt"><div class="qf ${c}" style="width:${pct}%"></div></div></div>`;}
+  el.innerHTML=`<div style="font-size:11px;color:#666;margin-bottom:5px">วันนี้ ${TODAY.getDate()} ${TM[TODAY.getMonth()]} ${TODAY.getFullYear()+543}</div>`+
+    '<div style="font-size:11px;font-weight:600;margin-bottom:3px">พยาบาล (RN)</div>'+qr('หยุด','off','nurse',3)+qr('Day','day','nurse',7)+qr('Night','night','nurse',6)+
+    '<div style="font-size:11px;font-weight:600;margin:6px 0 3px">ผู้ช่วยพยาบาล (PN)</div>'+qr('หยุด','off','aide',3)+qr('Day','day','aide',4)+qr('Night','night','aide',4);
+}
+function rsum(){
+  const month=parseInt(document.getElementById('sum-mf').value),rf=document.getElementById('sum-rf').value;
+  const fl=reqs.filter(r=>r.status==='approved'&&(rf==='all'||r.role===rf)&&r.dates.some(d=>{const p=d.split('-');return parseInt(p[1])-1===month;}));
+  document.getElementById('sum-stats').innerHTML=`<div class="sc"><span class="v">${fl.length}</span><span class="l">รายการ</span></div>
+    <div class="sc"><span class="v" style="color:#E24B4A">${fl.filter(r=>r.type==='off').length}</span><span class="l">ขอหยุด</span></div>
+    <div class="sc"><span class="v" style="color:#BA7517">${fl.filter(r=>r.type==='day'||r.type==='night').length}</span><span class="l">ขอขึ้นเวร</span></div>`;
+  const g={};
+  fl.forEach(r=>{const k=r.uid;if(!g[k])g[k]={name:r.name,role:r.role,off:[],day:[],night:[],notes:[]};
+    r.dates.filter(d=>{const p=d.split('-');return parseInt(p[1])-1===month;}).forEach(d=>g[k][r.type].push(d));
+    if(r.note)g[k].notes.push({type:r.type,note:r.note});});
+  const rows=Object.values(g).sort((a,b)=>a.role!==b.role?a.role==='nurse'?-1:1:a.name.localeCompare(b.name,'th'));
+  if(!rows.length){document.getElementById('sum-list').innerHTML='<p style="font-size:12px;color:#666;text-align:center;padding:.8rem">ยังไม่มีคำขอ</p>';return;}
+  function chips(ds,tp){if(!ds.length)return '';const l=tp==='off'?'หยุด':tp==='day'?'เวร Day':'เวร Night';
+    return `<div class="ss"><div class="sl">${l} (${ds.length} วัน)</div><div class="cps">${[...ds].sort().map(d=>`<span class="cp cp-${tp}">${fs(d)}</span>`).join('')}</div></div>`;}
+  document.getElementById('sum-list').innerHTML=rows.map(r=>`<div class="pc"><div class="pch">
+    <span class="bx ${r.role==='nurse'?'bnurse':'baide'}">${r.role==='nurse'?'RN':'PN'}</span>
+    <span style="font-weight:600;font-size:13px;flex:1">${r.name}</span>
+    <span style="font-size:10px;color:#666">${[r.off.length?`หยุด ${r.off.length}`:'',r.day.length?`Day ${r.day.length}`:'',r.night.length?`Night ${r.night.length}`:''].filter(Boolean).join(' · ')}</span>
+  </div><div class="pcb">${chips(r.off,'off')}${chips(r.day,'day')}${chips(r.night,'night')}
+    ${r.notes.map(n=>`<div class="nb">หมายเหตุ (${n.type==='off'?'หยุด':n.type==='day'?'Day':'Night'}): <span>${n.note}</span></div>`).join('')}
+  </div></div>`).join('');
+}
+function rlog(){
+  const month=parseInt(document.getElementById('log-mf').value),rf=document.getElementById('log-rf').value,sf=document.getElementById('log-sf').value;
+  let ls=auditLogs.filter(l=>{if(rf!=='all'&&l.role!==rf)return false;if(sf!=='all'&&l.status!==sf)return false;return new Date(l.ts).getMonth()===month;});
+  if(CU&&CU.role!=='admin')ls=ls.filter(l=>l.uid===CU.id);
+  ls=[...ls].sort((a,b)=>b.ts.localeCompare(a.ts));
+  if(!ls.length){document.getElementById('log-wrap').innerHTML='<p style="color:#666;font-size:12px;padding:.4rem">ไม่มีข้อมูล</p>';return;}
+  const rows=ls.map(l=>{const t=new Date(l.ts),ts=`${t.getDate()}/${t.getMonth()+1}/${t.getFullYear()+543} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
+    return `<tr><td>${ts}</td><td><span class="bx ${l.role==='nurse'?'bnurse':'baide'}">${l.role==='nurse'?'RN':'PN'}</span></td><td>${l.name}</td>
+      <td><span class="bx b${l.type}">${l.type==='off'?'หยุด':l.type==='day'?'Day':'Night'}</span></td>
+      <td style="max-width:180px">${l.dates.map(d=>fs(d)).join(', ')}</td>
+      <td><span class="bx b${l.status==='approved'?'apr':'can'}">${l.status==='approved'?'อนุมัติ':'ยกเลิก'}</span></td>
+      <td style="color:#666">${l.note||'-'}</td></tr>`;}).join('');
+  document.getElementById('log-wrap').innerHTML=`<table class="ltbl"><thead><tr><th>เวลา</th><th>ประเภท</th><th>ชื่อ</th><th>เวร</th><th>วันที่</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function upPending(){const n=users.filter(u=>u.status==='pending').length;const el=document.getElementById('pbadge');if(el)el.innerHTML=n>0?`<span class="pbadge">${n}</span>`:'';}
+
+// ===== Admin: ดูและยกเลิกคำขอเวรทุกคน =====
+function initAdminReqFilter(){
+  const s=document.getElementById('admin-req-mf');
+  if(!s||s.options.length>0)return;
+  TM.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m+' '+(TODAY.getFullYear()+543);s.appendChild(o);});
+  s.value=TODAY.getMonth();
+}
+
+function renderAdminReqs(){
+  initAdminReqFilter();
+  const month=parseInt(document.getElementById('admin-req-mf').value);
+  const sf=document.getElementById('admin-req-sf').value;
+  const el=document.getElementById('admin-req-list');
+  if(!el)return;
+
+  let list=reqs.filter(r=>{
+    if(sf!=='all'&&r.status!==sf)return false;
+    return r.dates.some(d=>{const p=d.split('-');return parseInt(p[1])-1===month;});
+  }).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+
+  if(!list.length){el.innerHTML='<p style="font-size:12px;color:#666;padding:.4rem">ไม่มีคำขอในช่วงนี้</p>';return;}
+
+  el.innerHTML=list.map(r=>{
+    const tl=r.type==='off'?'หยุด':r.type==='day'?'Day':'Night';
+    const rl=r.role==='nurse'?'RN':'PN';
+    const datesStr=r.dates.filter(d=>{const p=d.split('-');return parseInt(p[1])-1===month;}).sort().map(d=>fs(d)).join(', ');
+    const ts=new Date(r.createdAt);
+    const tsStr=ts.getDate()+'/'+(ts.getMonth()+1)+'/'+(ts.getFullYear()+543);
+    return `<div style="display:flex;align-items:flex-start;gap:6px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:5px;font-size:11px;flex-wrap:wrap">
+      <span class="bx ${r.role==='nurse'?'bnurse':'baide'}">${rl}</span>
+      <span class="bx b${r.type}">${tl}</span>
+      <span class="bx b${r.status==='approved'?'apr':'can'}">${r.status==='approved'?'อนุมัติ':'ยกเลิก'}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:600;margin-bottom:2px">${r.name}</div>
+        <div>${datesStr}</div>
+        ${r.note?`<div style="font-size:10px;color:#666;margin-top:2px">หมายเหตุ: ${r.note}</div>`:''}
+        <div style="font-size:10px;color:#999;margin-top:2px">ขอเมื่อ: ${tsStr}</div>
+      </div>
+      ${r.status==='approved'?`<button class="btn bs bd" onclick="adminCancelReq('${r.id}')">ยกเลิกอนุมัติ</button>`:''}
+    </div>`;
+  }).join('');
+}
+
+function adminCancelReq(id){
+  if(!confirm('ยืนยันยกเลิกอนุมัติคำขอนี้?\nการยกเลิกนี้จะบันทึกใน Log ด้วยค่ะ'))return;
+  const r=reqs.find(x=>x.id===id);
+  if(!r)return;
+  r.status='cancelled';
+  r.cancelledAt=new Date().toISOString();
+  r.cancelledBy='admin';
+  sv('nw_reqs',reqs);
+  const now=new Date().toISOString();
+  auditLogs.push({id:'L'+Date.now(),act:'Admin ยกเลิกอนุมัติ',rid:r.id,uid:r.uid,name:r.name,role:r.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',cancelledBy:'admin',ts:now});
+  sv('nw_logs',auditLogs);
+  renderAdminReqs();
+}
+
+function radmin(){
+  upPending();
+  const pending=users.filter(u=>u.status==='pending');
+  document.getElementById('pending-list').innerHTML=!pending.length?'<p style="color:#666;font-size:12px">ไม่มีบัญชีรออนุมัติ</p>':
+    pending.map(u=>`<div style="display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:5px;font-size:12px">
+      <span class="bx ${u.role==='nurse'?'bnurse':'baide'}">${u.role==='nurse'?'RN':'PN'}</span>
+      <div style="flex:1"><div style="font-weight:600">${u.name}</div><div style="font-size:10px;color:#666">${u.username}</div></div>
+      <button class="btn bs bg" onclick="approveU('${u.id}')">อนุมัติ</button>
+      <button class="btn bs bd" onclick="rejectU('${u.id}')">ปฏิเสธ</button></div>`).join('');
+  const active=users.filter(u=>u.role!=='admin');
+  document.getElementById('user-table').innerHTML=`<table class="utbl"><thead><tr><th>ชื่อ</th><th>Username</th><th>Password</th><th>ประเภท</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
+    ${active.map(u=>`<tr><td>${u.name}</td><td style="color:#666">${u.username}</td>
+      <td style="color:#666;font-family:monospace">${u.password||'-'}</td>
+      <td><span class="bx ${u.role==='nurse'?'bnurse':'baide'}">${u.role==='nurse'?'RN':'PN'}</span></td>
+      <td><span class="bx ${u.status==='active'?'bapr':u.status==='pending'?'bday':'bcan'}">${u.status==='active'?'ใช้งาน':u.status==='pending'?'รออนุมัติ':'ปิดใช้'}</span></td>
+      <td style="display:flex;gap:4px;flex-wrap:wrap">
+        ${u.status==='active'?`<button class="btn bs" onclick="toggleU('${u.id}')">ปิดใช้</button>`:''}
+        ${u.status==='disabled'?`<button class="btn bs bg" onclick="toggleU('${u.id}')">เปิดใช้</button>`:''}
+        <button class="btn bs bd" onclick="delU('${u.id}')">ลบ</button>
+      </td></tr>`).join('')}</tbody></table>`;
+}
+function approveU(id){const u=users.find(x=>x.id===id);if(u){u.status='active';sv('nw_users',users);radmin();upPending();}}
+function rejectU(id){if(!confirm('ปฏิเสธและลบบัญชีนี้?'))return;users=users.filter(u=>u.id!==id);sv('nw_users',users);radmin();upPending();}
+function toggleU(id){const u=users.find(x=>x.id===id);if(u){u.status=u.status==='active'?'disabled':'active';sv('nw_users',users);radmin();}}
+function delU(id){if(!confirm('ยืนยันลบบุคลากรนี้?'))return;users=users.filter(u=>u.id!==id);sv('nw_users',users);radmin();}
+function sw(t){
+  const tabs=['form','calendar','summary','log','admin'];
+  document.querySelectorAll('.tab').forEach((el,i)=>{if(tabs[i])el.classList.toggle('active',tabs[i]===t);});
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  const p=document.getElementById('panel-'+t);if(p)p.classList.add('active');
+  if(t==='calendar')rcal();if(t==='summary')rsum();if(t==='log')rlog();if(t==='admin'){radmin();initAdminReqFilter();renderAdminReqs();}
+}
+function expXL(){
+  if(typeof XLSX==='undefined'){alert('กรุณารอสักครู่...');return;}
+  const wb=XLSX.utils.book_new();
+  function ts(t){const d=new Date(t);return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()+543} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+  function rn(r){return r==='nurse'?'พยาบาล (RN)':'ผู้ช่วยพยาบาล (PN)';}
+  function tn(t){return t==='off'?'หยุด':t==='day'?'Day':'Night';}
+  const h1=[['วันเวลา','ชื่อ','ประเภท','เวร','วันที่','สถานะ','หมายเหตุ']];
+  [...auditLogs].sort((a,b)=>b.ts.localeCompare(a.ts)).forEach(l=>h1.push([ts(l.ts),l.name,rn(l.role),tn(l.type),l.dates.map(d=>fs(d)).join(', '),l.status==='approved'?'อนุมัติ':(l.cancelledBy==='admin'?'ยกเลิกโดย Admin':'ยกเลิกโดยผู้ขอ'),l.note||'']));
+  const ws1=XLSX.utils.aoa_to_sheet(h1);ws1['!cols']=[{wch:20},{wch:25},{wch:20},{wch:8},{wch:40},{wch:10},{wch:30}];
+  XLSX.utils.book_append_sheet(wb,ws1,'ประวัติคำขอ');
+  const h2=[['ชื่อ','ประเภท','เวร','วันที่','หมายเหตุ','วันที่อนุมัติ']];
+  reqs.filter(r=>r.status==='approved').forEach(r=>h2.push([r.name,rn(r.role),tn(r.type),r.dates.map(d=>fs(d)).join(', '),r.note||'',ts(r.approvedAt)]));
+  const ws2=XLSX.utils.aoa_to_sheet(h2);ws2['!cols']=[{wch:25},{wch:20},{wch:8},{wch:40},{wch:30},{wch:18}];
+  XLSX.utils.book_append_sheet(wb,ws2,'คำขอที่อนุมัติ');
+  const h3=[['ชื่อ','ประเภท','เวร','วันที่','หมายเหตุ','วันที่ยกเลิก']];
+  reqs.filter(r=>r.status==='cancelled').forEach(r=>h3.push([r.name,rn(r.role),tn(r.type),r.dates.map(d=>fs(d)).join(', '),r.note||'',ts(r.cancelledAt||r.createdAt)]));
+  const ws3=XLSX.utils.aoa_to_sheet(h3);ws3['!cols']=[{wch:25},{wch:20},{wch:8},{wch:40},{wch:30},{wch:18}];
+  XLSX.utils.book_append_sheet(wb,ws3,'คำขอที่ยกเลิก');
+  XLSX.writeFile(wb,`ตารางเวร_4B_${TODAY.getDate()}-${TODAY.getMonth()+1}-${TODAY.getFullYear()+543}.xlsx`);
+}
+
+// ===== เริ่มต้นระบบ =====
+initFirebase();
+</script>
+</body>
+</html>

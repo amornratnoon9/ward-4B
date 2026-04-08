@@ -252,7 +252,13 @@ const DB = firebase.database();
 const TODAY=new Date();
 const TM=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const TMS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-const QUOTA={nurse:{off:3,day:7,night:6},aide:{off:3,day:4,night:4}};
+const QUOTA={nurse:{off:3,day:7,night:6},aide:{off:5,day:4,night:4}};
+// พยาบาล (RN) หยุด: จ,อ,พ,ศ = 3 คน / พฤ,ส,อา = 4 คน
+function getOffQuota(role, dateKey){
+  if(role!=='nurse') return QUOTA[role].off;
+  const dow = new Date(dateKey).getDay(); // 0=อา,1=จ,2=อ,3=พ,4=พฤ,5=ศ,6=ส
+  return (dow===0||dow===4||dow===6) ? 4 : 3;
+}
 const MAX_CONSEC_OFF=9,MAX_CONSEC_SHIFT=3,CLOSE_START=10,CLOSE_END=20,MAX_ADV=2;
 
 // ===== Firebase save (แทน localStorage.setItem) =====
@@ -318,7 +324,8 @@ function calcConsec(datesSet){
 function checkConsecOff(uid,newDates){const combined=new Set([...getMyDates(uid,'off'),...newDates]);const run=calcConsec(combined);return{ok:run<=MAX_CONSEC_OFF,maxRun:run};}
 function checkConsecShift(uid,type,newDates){if(type==='off')return{ok:true,maxRun:0};const combined=new Set([...getMyDates(uid,type),...newDates]);const run=calcConsec(combined);return{ok:run<=MAX_CONSEC_SHIFT,maxRun:run};}
 function validateAddDate(key){
-  const used=getUsed(key,ST.type,CU.role),maxQ=QUOTA[CU.role][ST.type];
+  const maxQ=ST.type==='off'?getOffQuota(CU.role,key):QUOTA[CU.role][ST.type];
+  const used=getUsed(key,ST.type,CU.role);
   if(used>=maxQ)return{ok:false,msg:`โควต้า${ST.type==='off'?'หยุด':ST.type==='day'?'Day':'Night'}วันที่ ${fs(key)} เต็มแล้ว (${used}/${maxQ})`};
   const r1=checkOneTypePerDay(CU.id,key,ST.type);if(!r1.ok)return{ok:false,msg:r1.msg};
   const trial=[...ST.sel,key];
@@ -334,7 +341,8 @@ function getBlockedDates(y,m){
     if(map.has(key)&&map.get(key)!==ST.type){blocked.add(key);continue;}
     // quota blocked check
     const usedNow=getUsed(key,ST.type,CU.role);
-    if(usedNow>=QUOTA[CU.role][ST.type]&&!ST.sel.includes(key)){blocked.add(key);continue;}
+    const maxQNow=ST.type==='off'?getOffQuota(CU.role,key):QUOTA[CU.role][ST.type];
+    if(usedNow>=maxQNow&&!ST.sel.includes(key)){blocked.add(key);continue;}
     if(ST.type==='day'||ST.type==='night'){if(!checkConsecShift(CU.id,ST.type,[...ST.sel,key]).ok){blocked.add(key);continue;}}
     if(ST.type==='off'){if(!checkConsecOff(CU.id,[...ST.sel,key]).ok){blocked.add(key);continue;}}
   }
@@ -470,8 +478,10 @@ function getUsed(ds,tp,role){
 function renderQuotaInfo(){
   const el=document.getElementById('quota-info');if(!el||!CU||CU.role==='admin')return;
   const ds=dk(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()),lim=QUOTA[CU.role];
-  function bar(label,type,max){const used=getUsed(ds,type,CU.role),pct=Math.min(100,Math.round(used/max*100)),cls=pct>=100?'fl':pct>=80?'wn':'ok';
-    return `<div class="qb"><div class="ql"><span>${label}</span><span>${used}/${max}</span></div><div class="qt"><div class="qf ${cls}" style="width:${pct}%"></div></div></div>`;}
+  function bar(label,type,max){
+    const effMax=type==='off'?getOffQuota(CU.role,ds):max;
+    const used=getUsed(ds,type,CU.role),pct=Math.min(100,Math.round(used/effMax*100)),cls=pct>=100?'fl':pct>=80?'wn':'ok';
+    return `<div class="qb"><div class="ql"><span>${label}</span><span>${used}/${effMax}</span></div><div class="qt"><div class="qf ${cls}" style="width:${pct}%"></div></div></div>`;}
   el.innerHTML='<div class="st">โควต้าวันนี้</div>'+bar('หยุด','off',lim.off)+bar('Day','day',lim.day)+bar('Night','night',lim.night);
 }
 function renderConsecInfo(){
@@ -593,8 +603,8 @@ function rcal(){
   function qr(l,t,role,mx){const u=t==='off'?reqs.filter(r=>r.status==='approved'&&r.role===role&&r.type===t&&r.dates.includes(key2)).length:reqs.filter(r=>r.status==='approved'&&r.type===t&&r.dates.includes(key2)).length,pct=Math.min(100,Math.round(u/mx*100)),c=pct>=100?'fl':pct>=80?'wn':'ok';
     return `<div class="qb"><div class="ql"><span>${l}</span><span>${u}/${mx}</span></div><div class="qt"><div class="qf ${c}" style="width:${pct}%"></div></div></div>`;}
   el.innerHTML=`<div style="font-size:11px;color:#666;margin-bottom:5px">วันนี้ ${TODAY.getDate()} ${TM[TODAY.getMonth()]} ${TODAY.getFullYear()+543}</div>`+
-    '<div style="font-size:11px;font-weight:600;margin-bottom:3px">พยาบาล (RN)</div>'+qr('หยุด','off','nurse',3)+qr('Day','day','nurse',7)+qr('Night','night','nurse',6)+
-    '<div style="font-size:11px;font-weight:600;margin:6px 0 3px">ผู้ช่วยพยาบาล (PN)</div>'+qr('หยุด','off','aide',3)+qr('Day','day','aide',4)+qr('Night','night','aide',4);
+    '<div style="font-size:11px;font-weight:600;margin-bottom:3px">พยาบาล (RN)</div>'+qr('หยุด','off','nurse',getOffQuota('nurse',key2))+qr('Day','day','nurse',7)+qr('Night','night','nurse',6)+
+    '<div style="font-size:11px;font-weight:600;margin:6px 0 3px">ผู้ช่วยพยาบาล (PN)</div>'+qr('หยุด','off','aide',getOffQuota('aide',key2))+qr('Day','day','aide',4)+qr('Night','night','aide',4);
 }
 function rsum(){
   const month=parseInt(document.getElementById('sum-mf').value),rf=document.getElementById('sum-rf').value;

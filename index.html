@@ -401,13 +401,24 @@ function doLogout(){
   document.getElementById('tab-form').classList.add('active');
   document.getElementById('panel-form').classList.add('active');
 }
+// ตัวเลือกเดือน: ย้อนหลัง 12 เดือน ถึงล่วงหน้า MAX_ADV เดือน (ค่า = "ปี-เดือน" เช่น "2027-0")
+const MONTH_BACK=12;
+function fillMonthSelect(s){
+  if(!s)return;s.innerHTML='';
+  for(let i=MAX_ADV;i>=-MONTH_BACK;i--){
+    const d=new Date(TODAY.getFullYear(),TODAY.getMonth()+i,1);
+    const o=document.createElement('option');
+    o.value=d.getFullYear()+'-'+d.getMonth();
+    o.textContent=TM[d.getMonth()]+' '+(d.getFullYear()+543);
+    s.appendChild(o);
+  }
+  s.value=TODAY.getFullYear()+'-'+TODAY.getMonth();
+}
+function parseYM(v){const p=String(v).split('-');return {y:parseInt(p[0]),m:parseInt(p[1])};}
+function dateInYM(ds,ym){const p=ds.split('-');return parseInt(p[0])===ym.y&&parseInt(p[1])-1===ym.m;}
 function initMainApp(){
   ST={type:'off',sel:[],miniY:TODAY.getFullYear(),miniM:TODAY.getMonth(),calY:TODAY.getFullYear(),calM:TODAY.getMonth()};
-  ['sum-mf','log-mf'].forEach(id=>{
-    const s=document.getElementById(id);s.innerHTML='';
-    TM.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m+' '+(TODAY.getFullYear()+543);s.appendChild(o);});
-    s.value=TODAY.getMonth();
-  });
+  ['sum-mf','log-mf'].forEach(id=>fillMonthSelect(document.getElementById(id)));
   renderWindowStatus();buildFormPanel();renderMyReqs();upPending();sw('form');
 }
 function renderWindowStatus(){
@@ -607,14 +618,14 @@ function rcal(){
     '<div style="font-size:11px;font-weight:600;margin:6px 0 3px">ผู้ช่วยพยาบาล (PN)</div>'+qr('หยุด','off','aide',getOffQuota('aide',key2))+qr('Day','day','aide',4)+qr('Night','night','aide',4);
 }
 function rsum(){
-  const month=parseInt(document.getElementById('sum-mf').value),rf=document.getElementById('sum-rf').value;
-  const fl=reqs.filter(r=>r.status==='approved'&&(rf==='all'||r.role===rf)&&r.dates.some(d=>{const p=d.split('-');return parseInt(p[1])-1===month;}));
+  const ym=parseYM(document.getElementById('sum-mf').value),rf=document.getElementById('sum-rf').value;
+  const fl=reqs.filter(r=>r.status==='approved'&&(rf==='all'||r.role===rf)&&r.dates.some(d=>dateInYM(d,ym)));
   document.getElementById('sum-stats').innerHTML=`<div class="sc"><span class="v">${fl.length}</span><span class="l">รายการ</span></div>
     <div class="sc"><span class="v" style="color:#E24B4A">${fl.filter(r=>r.type==='off').length}</span><span class="l">ขอหยุด</span></div>
     <div class="sc"><span class="v" style="color:#BA7517">${fl.filter(r=>r.type==='day'||r.type==='night').length}</span><span class="l">ขอขึ้นเวร</span></div>`;
   const g={};
   fl.forEach(r=>{const k=r.uid;if(!g[k])g[k]={name:r.name,role:r.role,off:[],day:[],night:[],notes:[]};
-    r.dates.filter(d=>{const p=d.split('-');return parseInt(p[1])-1===month;}).forEach(d=>g[k][r.type].push(d));
+    r.dates.filter(d=>dateInYM(d,ym)).forEach(d=>g[k][r.type].push(d));
     if(r.note)g[k].notes.push({type:r.type,note:r.note});});
   const rows=Object.values(g).sort((a,b)=>a.role!==b.role?a.role==='nurse'?-1:1:a.name.localeCompare(b.name,'th'));
   if(!rows.length){document.getElementById('sum-list').innerHTML='<p style="font-size:12px;color:#666;text-align:center;padding:.8rem">ยังไม่มีคำขอ</p>';return;}
@@ -629,8 +640,8 @@ function rsum(){
   </div></div>`).join('');
 }
 function rlog(){
-  const month=parseInt(document.getElementById('log-mf').value),rf=document.getElementById('log-rf').value,sf=document.getElementById('log-sf').value;
-  let ls=auditLogs.filter(l=>{if(rf!=='all'&&l.role!==rf)return false;if(sf!=='all'&&l.status!==sf)return false;return new Date(l.ts).getMonth()===month;});
+  const ym=parseYM(document.getElementById('log-mf').value),rf=document.getElementById('log-rf').value,sf=document.getElementById('log-sf').value;
+  let ls=auditLogs.filter(l=>{if(rf!=='all'&&l.role!==rf)return false;if(sf!=='all'&&l.status!==sf)return false;const t=new Date(l.ts);return t.getFullYear()===ym.y&&t.getMonth()===ym.m;});
   if(CU&&CU.role!=='admin')ls=ls.filter(l=>l.uid===CU.id);
   ls=[...ls].sort((a,b)=>b.ts.localeCompare(a.ts));
   if(!ls.length){document.getElementById('log-wrap').innerHTML='<p style="color:#666;font-size:12px;padding:.4rem">ไม่มีข้อมูล</p>';return;}
@@ -648,20 +659,19 @@ function upPending(){const n=users.filter(u=>u.status==='pending').length;const 
 function initAdminReqFilter(){
   const s=document.getElementById('admin-req-mf');
   if(!s||s.options.length>0)return;
-  TM.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m+' '+(TODAY.getFullYear()+543);s.appendChild(o);});
-  s.value=TODAY.getMonth();
+  fillMonthSelect(s);
 }
 
 function renderAdminReqs(){
   initAdminReqFilter();
-  const month=parseInt(document.getElementById('admin-req-mf').value);
+  const ym=parseYM(document.getElementById('admin-req-mf').value);
   const sf=document.getElementById('admin-req-sf').value;
   const el=document.getElementById('admin-req-list');
   if(!el)return;
 
   let list=reqs.filter(r=>{
     if(sf!=='all'&&r.status!==sf)return false;
-    return r.dates.some(d=>{const p=d.split('-');return parseInt(p[1])-1===month;});
+    return r.dates.some(d=>dateInYM(d,ym));
   }).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 
   if(!list.length){el.innerHTML='<p style="font-size:12px;color:#666;padding:.4rem">ไม่มีคำขอในช่วงนี้</p>';return;}
@@ -669,7 +679,7 @@ function renderAdminReqs(){
   el.innerHTML=list.map(r=>{
     const tl=r.type==='off'?'หยุด':r.type==='day'?'Day':'Night';
     const rl=r.role==='nurse'?'RN':'PN';
-    const datesStr=r.dates.filter(d=>{const p=d.split('-');return parseInt(p[1])-1===month;}).sort().map(d=>fs(d)).join(', ');
+    const datesStr=r.dates.filter(d=>dateInYM(d,ym)).sort().map(d=>fs(d)).join(', ');
     const ts=new Date(r.createdAt);
     const tsStr=ts.getDate()+'/'+(ts.getMonth()+1)+'/'+(ts.getFullYear()+543);
     return `<div style="display:flex;align-items:flex-start;gap:6px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:5px;font-size:11px;flex-wrap:wrap">

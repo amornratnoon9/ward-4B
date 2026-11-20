@@ -266,6 +266,15 @@ function sv(k,v){
   const key=k.replace(/\./g,'_');
   DB.ref(key).set(v).catch(e=>console.error('sv error',e));
 }
+// แก้ไขรายการแบบ transaction — ถ้ามีคนอื่นเขียนพร้อมกัน Firebase จะเรียก fn ใหม่ด้วยข้อมูลล่าสุด
+// (ป้องกันคำขอหายเมื่อหลายคนกดส่งพร้อมกัน) fn คืน false = ยกเลิกการเขียน
+function txList(key,fn){
+  return DB.ref(key).transaction(cur=>{
+    const arr=cur?(Array.isArray(cur)?cur.filter(Boolean):Object.values(cur)):[];
+    return fn(arr)===false?undefined:arr;
+  });
+}
+function addLog(entry){return txList('nw_logs',arr=>{arr.push(entry);}).catch(e=>console.error('log error',e));}
 
 const ADMIN={id:'admin',username:'admin',password:'admin1234',name:'หัวหน้าหอผู้ป่วย',role:'admin',status:'active'};
 let users=[ADMIN];
@@ -384,8 +393,8 @@ function doRegister(){
   if(!name||!username||!pass){el.innerHTML='<div class="al ae">กรุณากรอกข้อมูลให้ครบ</div>';return;}
   if(pass.length<4){el.innerHTML='<div class="al ae">รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร</div>';return;}
   if(users.find(u=>u.username===username)){el.innerHTML='<div class="al ae">Username นี้มีอยู่แล้ว</div>';return;}
-  users.push({id:'u'+Date.now(),username,password:pass,name,role,status:'pending'});
-  sv('nw_users',users);
+  const nu={id:'u'+Date.now(),username,password:pass,name,role,status:'pending'};
+  txList('nw_users',arr=>{if(arr.find(u=>u.username===username))return false;arr.push(nu);}).catch(e=>console.error(e));
   el.innerHTML='<div class="al as">ลงทะเบียนสำเร็จ! รอ Admin อนุมัติก่อนใช้งาน</div>';
   document.getElementById('rg-n').value='';document.getElementById('rg-u').value='';document.getElementById('rg-p').value='';
 }
@@ -567,12 +576,28 @@ function submitReq(){
   const note=(document.getElementById('note-txt').value||'').trim();
   const now=new Date().toISOString();
   const req={id:'R'+Date.now(),uid:CU.id,name:CU.name,role:CU.role,type:ST.type,dates:[...ST.sel],note,status:'approved',createdAt:now,approvedAt:now};
-  reqs.push(req);sv('nw_reqs',reqs);
-  auditLogs.push({id:'L'+Date.now(),act:'ขอเวร',rid:req.id,uid:CU.id,name:CU.name,role:CU.role,type:ST.type,dates:[...ST.sel],note,status:'approved',ts:now});
-  sv('nw_logs',auditLogs);
-  showFormAlert(`อนุมัติอัตโนมัติ! ขอ${ST.type==='off'?'หยุด':ST.type==='day'?'เวร Day':'เวร Night'} ${ST.sel.length} วัน เรียบร้อย`,'as');
-  ST.sel=[];const n=document.getElementById('note-txt');if(n)n.value='';
-  renderMiniCal();renderSelPreview();renderConsecInfo();renderQuotaInfo();renderMyReqs();
+  const tl=ST.type==='off'?'หยุด':ST.type==='day'?'เวร Day':'เวร Night';
+  let failMsg='';
+  showFormAlert('กำลังบันทึก...','ai');
+  // ตรวจโควต้า/ซ้ำวันอีกครั้งกับข้อมูลล่าสุดบน server ภายใน transaction
+  txList('nw_reqs',arr=>{
+    failMsg='';
+    for(const key of req.dates){
+      const live=arr.filter(r=>r.status==='approved'&&r.dates&&r.dates.includes(key));
+      const mine=live.find(r=>r.uid===req.uid);
+      if(mine){failMsg=`วันที่ ${fs(key)} มีคำขออยู่แล้ว`;return false;}
+      const used=live.filter(r=>r.type===req.type&&r.role===req.role).length;
+      const maxQ=req.type==='off'?getOffQuota(req.role,key):QUOTA[req.role][req.type];
+      if(used>=maxQ){failMsg=`โควต้า${tl}วันที่ ${fs(key)} เต็มแล้ว (${used}/${maxQ})`;return false;}
+    }
+    arr.push(req);
+  }).then(res=>{
+    if(!res.committed){showFormAlert(failMsg||'บันทึกไม่สำเร็จ กรุณาลองใหม่','ae');ST.sel=[];renderMiniCal();renderSelPreview();renderConsecInfo();return;}
+    addLog({id:'L'+Date.now(),act:'ขอเวร',rid:req.id,uid:req.uid,name:req.name,role:req.role,type:req.type,dates:[...req.dates],note,status:'approved',ts:now});
+    showFormAlert(`อนุมัติอัตโนมัติ! ขอ${tl} ${req.dates.length} วัน เรียบร้อย`,'as');
+    ST.sel=[];const n=document.getElementById('note-txt');if(n)n.value='';
+    renderMiniCal();renderSelPreview();renderConsecInfo();renderQuotaInfo();renderMyReqs();
+  }).catch(e=>{console.error(e);showFormAlert('บันทึกไม่สำเร็จ (เชื่อมต่อไม่ได้) กรุณาลองใหม่','ae');});
 }
 function renderMyReqs(){
   const el=document.getElementById('my-req-list');if(!el||!CU)return;
@@ -588,9 +613,12 @@ function renderMyReqs(){
 }
 function cancelReq(id){
   const r=reqs.find(x=>x.id===id);if(!r||r.uid!==CU.id)return;
-  r.status='cancelled';r.cancelledAt=new Date().toISOString();sv('nw_reqs',reqs);
-  auditLogs.push({id:'L'+Date.now(),act:'ยกเลิก',rid:r.id,uid:CU.id,name:CU.name,role:CU.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',ts:new Date().toISOString()});
-  sv('nw_logs',auditLogs);showFormAlert('ยกเลิกคำขอแล้ว','as');renderMiniCal();renderQuotaInfo();renderConsecInfo();renderMyReqs();
+  const at=new Date().toISOString();
+  txList('nw_reqs',arr=>{const x=arr.find(q=>q.id===id);if(!x)return false;x.status='cancelled';x.cancelledAt=at;}).then(res=>{
+    if(!res.committed){showFormAlert('ยกเลิกไม่สำเร็จ กรุณาลองใหม่','ae');return;}
+    addLog({id:'L'+Date.now(),act:'ยกเลิก',rid:r.id,uid:CU.id,name:CU.name,role:CU.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',ts:at});
+    showFormAlert('ยกเลิกคำขอแล้ว','as');renderMiniCal();renderQuotaInfo();renderConsecInfo();renderMyReqs();
+  }).catch(e=>{console.error(e);showFormAlert('ยกเลิกไม่สำเร็จ (เชื่อมต่อไม่ได้)','ae');});
 }
 function calPrev(){ST.calM--;if(ST.calM<0){ST.calM=11;ST.calY--;}rcal();}
 function calNext(){ST.calM++;if(ST.calM>11){ST.calM=0;ST.calY++;}rcal();}
@@ -701,14 +729,12 @@ function adminCancelReq(id){
   if(!confirm('ยืนยันยกเลิกอนุมัติคำขอนี้?\nการยกเลิกนี้จะบันทึกใน Log ด้วยค่ะ'))return;
   const r=reqs.find(x=>x.id===id);
   if(!r)return;
-  r.status='cancelled';
-  r.cancelledAt=new Date().toISOString();
-  r.cancelledBy='admin';
-  sv('nw_reqs',reqs);
   const now=new Date().toISOString();
-  auditLogs.push({id:'L'+Date.now(),act:'Admin ยกเลิกอนุมัติ',rid:r.id,uid:r.uid,name:r.name,role:r.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',cancelledBy:'admin',ts:now});
-  sv('nw_logs',auditLogs);
-  renderAdminReqs();
+  txList('nw_reqs',arr=>{const x=arr.find(q=>q.id===id);if(!x)return false;x.status='cancelled';x.cancelledAt=now;x.cancelledBy='admin';}).then(res=>{
+    if(!res.committed){alert('ยกเลิกไม่สำเร็จ กรุณาลองใหม่');return;}
+    addLog({id:'L'+Date.now(),act:'Admin ยกเลิกอนุมัติ',rid:r.id,uid:r.uid,name:r.name,role:r.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',cancelledBy:'admin',ts:now});
+    renderAdminReqs();
+  }).catch(e=>{console.error(e);alert('ยกเลิกไม่สำเร็จ (เชื่อมต่อไม่ได้)');});
 }
 
 function radmin(){

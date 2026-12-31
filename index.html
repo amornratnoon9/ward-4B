@@ -11,7 +11,7 @@ body{font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f
 .hdr{text-align:center;margin-bottom:1rem}
 .hdr h1{font-size:19px;font-weight:600;margin-bottom:3px;color:#1a1a1a}
 .hdr p{font-size:12px;color:#666}
-.tabs{display:flex;gap:4px;margin-bottom:1rem;border-bottom:1px solid #e0e0e0;background:#fff;padding:.5rem .5rem 0}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:1rem;border-bottom:1px solid #e0e0e0;background:#fff;padding:.5rem .5rem 0}
 .tab{padding:7px 14px;border:none;background:none;cursor:pointer;font-size:13px;color:#666;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tab.active{color:#1a1a1a;font-weight:600;border-bottom:2px solid #1a1a1a}
 .panel{display:none}.panel.active{display:block}
@@ -159,7 +159,7 @@ body{font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f
           <div class="fg"><label>รหัสผ่าน</label><input type="password" id="rg-p" placeholder="รหัสผ่าน"></div>
         </div>
         <div id="rg-al"></div>
-        <button class="btn bp" style="width:100%" onclick="doRegister()">ลงทะเบียน</button>
+        <button class="btn bp" id="rg-btn" style="width:100%" onclick="doRegister()">ลงทะเบียน</button>
         <p style="font-size:11px;color:#666;margin-top:9px;text-align:center">บัญชีใหม่รอ Admin อนุมัติก่อนใช้งาน</p>
       </div>
     </div>
@@ -179,7 +179,9 @@ body{font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f
     <button class="tab" id="tab-calendar" onclick="sw('calendar')">ปฏิทิน</button>
     <button class="tab" id="tab-summary" onclick="sw('summary')">สรุปรายชื่อ</button>
     <button class="tab" id="tab-log" onclick="sw('log')">ประวัติ</button>
-    <button class="tab" id="tab-admin" style="display:none" onclick="sw('admin')">จัดการ (Admin)<span id="pbadge"></span></button>
+    <button class="tab" id="tab-admin" style="display:none" onclick="sw('admin')">จัดการ (Admin)</button>
+  <button class="tab" id="tab-quota" style="display:none" onclick="sw('quota')">โควต้าหยุด (Admin)</button>
+  <button class="tab" id="tab-users" style="display:none" onclick="sw('users')">บุคลากร (Admin)<span id="pbadge"></span></button>
   </div>
   <div id="panel-form" class="panel active">
     <div id="window-status-bar"></div>
@@ -200,7 +202,7 @@ body{font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f
       <div class="dgrid" id="cal-grid"></div>
       <div class="leg" style="margin-top:7px"><div class="li"><div class="ld off"></div><span>หยุด</span></div><div class="li"><div class="ld day"></div><span>Day</span></div><div class="li"><div class="ld night"></div><span>Night</span></div></div>
     </div>
-    <div class="card"><h3>โควต้าวันนี้</h3><div id="quota-today"></div></div>
+    <div class="card"><h3>โควต้ารายวัน</h3><div style="display:flex;align-items:center;gap:7px;margin-bottom:8px"><label for="quota-date" style="font-size:12px">เลือกวันที่</label><input type="date" id="quota-date" onchange="rcal()" style="font-size:13px;padding:5px 8px;border:1px solid #ccc;border-radius:6px"></div><div id="quota-today"></div></div>
   </div>
   <div id="panel-summary" class="panel">
     <div class="card">
@@ -220,8 +222,9 @@ body{font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f
     </div>
   </div>
   <div id="panel-admin" class="panel">
-    <div class="card"><h3>รออนุมัติบัญชีใหม่</h3><div id="pending-list"></div></div>
-    <div class="card">
+    <div class="card" id="gap-card" style="display:none;border-color:#EF9F27"><h3>⚠️ ตรวจพบ Night แล้วขึ้น Day ภายใน 1–2 วัน</h3><p style="font-size:11px;color:#666;margin-bottom:8px">คำขอเหล่านี้ขัดกับกฎ "หลังเวร Night ต้องเว้นอย่างน้อย 2 วันก่อนขึ้นเวร Day" (ขอไว้ก่อนมีกฎนี้) หัวหน้าสามารถกดยกเลิกคำขอ Day หรือ Night ที่เกี่ยวข้องได้ในรายการคำขอด้านล่าง</p><div id="gap-list"></div></div>
+    <div class="card" id="senior-card" style="display:none;border-color:#EF9F27"><h3>⚠️ ตรวจสอบ Senior</h3><div id="senior-list"></div></div>
+<div class="card">
       <div style="display:flex;align-items:center;gap:7px;margin-bottom:.8rem">
         <h3 style="margin:0;flex:1">คำขอเวรทั้งหมด (Admin)</h3>
         <select id="admin-req-mf" onchange="renderAdminReqs()" style="font-size:11px;padding:4px 8px;border:1px solid #ccc;border-radius:6px"></select>
@@ -233,11 +236,26 @@ body{font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f
       </div>
       <div id="admin-req-list"></div>
     </div>
-    <div class="card">
-      <div style="display:flex;align-items:center;gap:7px;margin-bottom:.8rem"><h3 style="margin:0;flex:1">บุคลากรทั้งหมด</h3><button class="btn bg" onclick="expXL()">Export Excel</button></div>
+  </div>
+<div id="panel-quota" class="panel">
+    <div class="card" id="quota-card"><h3>ตั้งค่าโควต้าหยุดรายวัน (Admin)</h3>
+      <p style="font-size:11px;color:#666;margin-bottom:8px">ปรับจำนวนคนที่ขอหยุดได้ต่อวัน แยกตามวันในสัปดาห์ สำหรับ RN และ PN — มีผลกับทุกวันที่ (รวมเดือนที่ขอไว้แล้ว) ทันทีที่กดบันทึก คำขอที่อนุมัติไปแล้วจะไม่ถูกยกเลิกอัตโนมัติ</p>
+      <div id="quota-editor" style="overflow-x:auto"></div>
+      <div id="quota-alert" style="margin-top:8px"></div>
+      <div style="display:flex;gap:7px;justify-content:flex-end;margin-top:8px">
+        <button class="btn bs" onclick="resetOffQuotaForm()">คืนค่าเริ่มต้น</button>
+        <button class="btn bp" onclick="saveOffQuota()">บันทึกโควต้า</button>
+      </div>
+      <div id="quota-hist" style="margin-top:10px"></div>
+    </div>
+</div>
+<div id="panel-users" class="panel">
+    <div class="card"><h3>รออนุมัติบัญชีใหม่</h3><div id="pending-list"></div></div>
+        <div class="card">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:.8rem"><h3 style="margin:0;flex:1">บุคลากรทั้งหมด</h3><select id="user-rf" onchange="radmin()" style="font-size:11px;padding:4px 8px;border:1px solid #ccc;border-radius:6px"><option value="all">ทุกประเภท</option><option value="nurse">RN</option><option value="aide">PN</option></select><button class="btn bg" onclick="expXL()">Export Excel</button></div>
       <div id="user-table"></div>
     </div>
-  </div>
+</div>
 </div>
 </div>
 
@@ -253,19 +271,26 @@ const TODAY=new Date();
 const TM=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const TMS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const QUOTA={nurse:{off:3,day:7,night:6},aide:{off:5,day:4,night:4}};
-// พยาบาล (RN) หยุด: จ,อ,พ,ศ = 3 คน / พฤ,ส,อา = 4 คน
-function getOffQuota(role, dateKey){
-  if(role!=='nurse') return QUOTA[role].off;
-  const dow = new Date(dateKey).getDay(); // 0=อา,1=จ,2=อ,3=พ,4=พฤ,5=ศ,6=ส
-  return (dow===0||dow===4||dow===6) ? 4 : 3;
+// ===== โควต้าหยุดรายวัน (Admin ปรับได้ — เก็บที่ Firebase: nw_settings/offQuota) =====
+// index = วันในสัปดาห์ตาม getDay(): 0=อา,1=จ,2=อ,3=พ,4=พฤ,5=ศ,6=ส
+// ค่าเริ่มต้น: RN จ/อ/พ/ศ = 3, พฤ/ส/อา = 4 · PN ทุกวัน = 5
+const DEFAULT_OFF_QUOTA={nurse:[4,3,3,3,4,3,4],aide:[5,5,5,5,5,5,5]};
+const DOW_ORDER=[1,2,3,4,5,6,0];
+const DOW_NAME=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+let offQuotaCfg=JSON.parse(JSON.stringify(DEFAULT_OFF_QUOTA));
+function normQuota(v){
+  const out=JSON.parse(JSON.stringify(DEFAULT_OFF_QUOTA));
+  if(!v)return out;
+  ['nurse','aide'].forEach(r=>{if(v[r]){for(let i=0;i<7;i++){const x=v[r][i];if(Number.isInteger(x)&&x>=0&&x<=99)out[r][i]=x;}}});
+  return out;
 }
+function dowOf(dateKey){const p=dateKey.split('-');return new Date(+p[0],+p[1]-1,+p[2]).getDay();}
+function offQuotaOf(cfg,role,dateKey){return (cfg[role]||cfg.nurse)[dowOf(dateKey)];}
+function getOffQuota(role, dateKey){return offQuotaOf(offQuotaCfg,role,dateKey);}
 const MAX_CONSEC_OFF=9,MAX_CONSEC_SHIFT=3,CLOSE_START=10,CLOSE_END=20,MAX_ADV=2;
 
-// ===== Firebase save (แทน localStorage.setItem) =====
-function sv(k,v){
-  const key=k.replace(/\./g,'_');
-  DB.ref(key).set(v).catch(e=>console.error('sv error',e));
-}
+// รหัสไม่ซ้ำ: เวลา + ค่าสุ่ม (กันสองคนกดในมิลลิวินาทีเดียวกัน)
+function newId(prefix){return prefix+Date.now()+'-'+Math.random().toString(36).slice(2,10);}
 // แก้ไขรายการแบบ transaction — ถ้ามีคนอื่นเขียนพร้อมกัน Firebase จะเรียก fn ใหม่ด้วยข้อมูลล่าสุด
 // (ป้องกันคำขอหายเมื่อหลายคนกดส่งพร้อมกัน) fn คืน false = ยกเลิกการเขียน
 function txList(key,fn){
@@ -288,7 +313,8 @@ function startListeners(){
     users=val?(Array.isArray(val)?val:Object.values(val)):[ADMIN];
     if(!users.find(u=>u.id==='admin'))users.unshift(ADMIN);
     upPending();
-    if(document.getElementById('panel-admin').classList.contains('active'))radmin();
+    if(CU&&CU.role!=='admin'&&document.getElementById('form-outer').innerHTML.includes('mini-cal'))renderMiniCal();
+    if(['admin','quota','users'].some(t=>document.getElementById('panel-'+t).classList.contains('active')))radmin();
   });
   DB.ref('nw_reqs').on('value',snap=>{
     const val=snap.val();
@@ -297,14 +323,30 @@ function startListeners(){
     if(document.getElementById('panel-calendar').classList.contains('active'))rcal();
     if(document.getElementById('panel-summary').classList.contains('active'))rsum();
     if(document.getElementById('panel-log').classList.contains('active'))rlog();
-    if(document.getElementById('panel-admin').classList.contains('active'))renderAdminReqs();
+    if(document.getElementById('panel-admin').classList.contains('active')){renderAdminReqs();renderGapAlert();renderSeniorAlert();}
   });
   DB.ref('nw_logs').on('value',snap=>{
     const val=snap.val();
     auditLogs=val?(Array.isArray(val)?val:Object.values(val)):[];
     if(document.getElementById('panel-log').classList.contains('active'))rlog();
   });
+  // โควต้าหยุดที่ Admin ตั้งไว้ — ทุกเครื่องได้ค่าใหม่ทันที
+  DB.ref('nw_settings/offQuota').on('value',snap=>{
+    offQuotaCfg=normQuota(snap.val());
+    if(CU&&CU.role!=='admin'){
+      if(document.getElementById('quota-info'))renderQuotaInfo();
+      if(document.getElementById('form-outer').innerHTML.includes('mini-cal'))renderMiniCal();
+    }
+    if(document.getElementById('panel-calendar').classList.contains('active'))rcal();
+    const ed=document.getElementById('quota-editor');
+    if(CU&&CU.role==='admin'&&ed&&!ed.contains(document.activeElement))renderQuotaEditor();
+  });
+  DB.ref('nw_quota_log').limitToLast(8).on('value',snap=>{
+    const v=snap.val();quotaHist=v?Object.values(v).sort((a,b)=>b.ts.localeCompare(a.ts)):[];
+    renderQuotaHist();
+  });
 }
+let quotaHist=[];
 
 // ===== Init: สร้าง admin ถ้ายังไม่มีใน Firebase =====
 async function initFirebase(){
@@ -324,6 +366,100 @@ function checkOneTypePerDay(uid,key,wantType){
   if(ex===wantType)return{ok:false,msg:`วันที่ ${fs(key)} ขอประเภทนี้ไปแล้ว`};
   return{ok:false,msg:`วันที่ ${fs(key)} มีคำขอ${ex==='off'?'หยุด':ex==='day'?'เวร Day':'เวร Night'}อยู่แล้ว — 1 วันขอได้เพียง 1 ประเภท`};
 }
+
+// ===== กฎ: หลังเวร Night ต้องเว้นอย่างน้อย 2 วันก่อนขึ้นเวร Day =====
+// ห้าม N วันที่ X ตามด้วย D วันที่ X+1 หรือ X+2 ไม่ว่าวันคั่นจะขอหยุดไว้หรือไม่ และไม่ว่าจะกดขอลำดับไหนก่อน
+// (ป้องกันการขอ N + D เพื่อบังคับให้หัวหน้าจัดหยุดวันคั่นโดยไม่ผ่านโควต้าหยุด)
+function shiftDay(key,n){const p=key.split('-');const d=new Date(+p[0],+p[1]-1,+p[2]+n);return dk(d.getFullYear(),d.getMonth(),d.getDate());}
+// map = Map(วันที่ -> ประเภท) ของคำขอที่อนุมัติแล้วของคนนั้น, newDates = วันที่กำลังจะขอ (ประเภท type)
+function checkNightToDay(map,type,newDates){
+  if(type!=='day'&&type!=='night')return{ok:true};
+  const all=new Map(map);newDates.forEach(d=>all.set(d,type));
+  const RULE='หลังเวร Night ต้องเว้นอย่างน้อย 2 วันก่อนขึ้นเวร Day';
+  for(const d of newDates){
+    const pairs=type==='day'
+      ? [1,2].map(k=>({n:shiftDay(d,-k),dy:d,k}))
+      : [1,2].map(k=>({n:d,dy:shiftDay(d,k),k}));
+    for(const p of pairs){
+      if(all.get(p.n)==='night'&&all.get(p.dy)==='day'){
+        const gap=p.k===1?'ติดกัน':'เว้นแค่ 1 วัน';
+        return{ok:false,msg:`ขอไม่ได้ — มีเวร Night วันที่ ${fs(p.n)} และเวร Day วันที่ ${fs(p.dy)} (${gap}) ${RULE}`};
+      }
+    }
+  }
+  return{ok:true};
+}
+// ใช้ตรวจ "ข้อมูลทั้งหมด" ของแต่ละคน: คืนรายการ N แล้วขึ้น D ภายใน 1–2 วัน (ผิดกฎใหม่)
+function findNightGapDay(reqList){
+  const byUser={};
+  reqList.filter(r=>r.status==='approved'&&r.dates).forEach(r=>{
+    (byUser[r.uid]=byUser[r.uid]||{name:r.name,role:r.role,map:new Map()});
+    r.dates.forEach(d=>byUser[r.uid].map.set(d,r.type));
+  });
+  const out=[];
+  Object.values(byUser).forEach(u=>{
+    [...u.map.keys()].sort().forEach(k=>{
+      if(u.map.get(k)!=='night')return;
+      [1,2].forEach(step=>{
+        const dd=shiftDay(k,step);
+        if(u.map.get(dd)==='day'){
+          const mid=step===2?shiftDay(k,1):null;
+          out.push({name:u.name,role:u.role,night:k,mid:mid,midType:mid?(u.map.get(mid)||null):null,day:dd,step:step});
+        }
+      });
+    });
+  });
+  return out;
+}
+// ===== กฎ Senior: ทุกวันต้องเหลือ Senior อย่างน้อย 1 คนสำหรับเวร D และอีก 1 คนสำหรับเวร N (แยก RN / PN) =====
+function seniorsOf(role){return users.filter(u=>u.senior&&u.role===role&&u.status==='active');}
+// คืนค่า 2 = จัดได้ครบ D และ N, 1 = ได้เวรเดียว, 0 = ไม่มีเลย
+function seniorLevel(role,date,list){
+  const can=seniorsOf(role).map(u=>{
+    const m=new Map();
+    list.filter(r=>r.status==='approved'&&r.uid===u.id&&r.dates).forEach(r=>r.dates.forEach(d=>m.set(d,r.type)));
+    const t=m.get(date);
+    if(t)return{d:t==='day',n:t==='night'};
+    // คนที่ยังไม่ได้ขอ: นับกฎเว้น 2 วันหลังเวร Night ด้วย
+    return{d:![1,2].some(i=>m.get(shiftDay(date,-i))==='night'),n:![1,2].some(i=>m.get(shiftDay(date,i))==='day')};
+  });
+  if(can.some((a,i)=>a.d&&can.some((b,j)=>i!==j&&b.n)))return 2;
+  return can.some(a=>a.d||a.n)?1:0;
+}
+function checkSenior(uid,role,type,dates,list){
+  const sr=seniorsOf(role);
+  // มี Senior ไม่ถึง 2 คน ยังใช้กฎนี้ไม่ได้
+  if(sr.length<2||!sr.some(u=>u.id===uid))return{ok:true};
+  const after=[...list,{uid,type,dates,status:'approved'}];
+  const span=type==='night'?[0,1,2]:type==='day'?[0,-1,-2]:[0];
+  for(const k of dates)for(const i of span){
+    const x=shiftDay(k,i);
+    if(seniorLevel(role,x,after)<seniorLevel(role,x,list))
+      return{ok:false,msg:`ขอไม่ได้: วันที่ ${fs(x)} ต้องเหลือ Senior ${role==='nurse'?'RN':'PN'} อย่างน้อย 1 คนในเวร D และ 1 คนในเวร N`};
+  }
+  return{ok:true};
+}
+// แก้บัญชีเดียวบนข้อมูลล่าสุดของ server (ไม่เขียนทับรายชื่อทั้งชุด) fn(บัญชี, รายชื่อ, ตำแหน่ง)
+function editUser(id,fn){
+  txList('nw_users',arr=>{const i=arr.findIndex(u=>u.id===id);if(i<0)return false;fn(arr[i],arr,i);})
+    .then(res=>{if(!res.committed){alert('บันทึกไม่สำเร็จ กรุณาลองใหม่');radmin();}})
+    .catch(e=>{console.error(e);alert('บันทึกไม่สำเร็จ (เชื่อมต่อไม่ได้)');radmin();});
+}
+function setSenior(id,on){editUser(id,x=>{x.senior=on;});}
+function renderSeniorAlert(){
+  const card=document.getElementById('senior-card'),el=document.getElementById('senior-list');
+  if(!card||!el)return;
+  const days=new Set();
+  reqs.filter(r=>r.status==='approved'&&r.dates).forEach(r=>r.dates.forEach(d=>[-2,-1,0,1,2].forEach(i=>days.add(shiftDay(d,i)))));
+  const out=[];
+  [['nurse','RN'],['aide','PN']].forEach(([role,label])=>{
+    const n=seniorsOf(role).length;
+    if(n<2){out.push(`Senior ${label} มี ${n} คน — ต้องติ๊กอย่างน้อย 2 คน กฎจึงจะทำงาน`);return;}
+    [...days].sort().filter(d=>isWarnDate(d)&&seniorLevel(role,d,reqs)<2).forEach(d=>out.push(`${fs(d)} — Senior ${label} ไม่พอสำหรับเวร D และ N`));
+  });
+  card.style.display=out.length?'block':'none';
+  el.innerHTML=out.map(t=>`<div class="al aw" style="margin-bottom:5px">${t}</div>`).join('');
+}
 function calcConsec(datesSet){
   const arr=[...datesSet].sort();if(!arr.length)return 0;
   let max=1,cur=1;
@@ -339,7 +475,9 @@ function validateAddDate(key){
   const r1=checkOneTypePerDay(CU.id,key,ST.type);if(!r1.ok)return{ok:false,msg:r1.msg};
   const trial=[...ST.sel,key];
   if(ST.type==='off'){const r=checkConsecOff(CU.id,trial);if(!r.ok)return{ok:false,msg:`วันหยุดต่อเนื่องรวม ${r.maxRun} วัน เกินขีดจำกัด ${MAX_CONSEC_OFF} วัน`};}
-  if(ST.type==='day'||ST.type==='night'){const r=checkConsecShift(CU.id,ST.type,trial);if(!r.ok)return{ok:false,msg:`เวร${ST.type==='day'?'Day':'Night'} ต่อเนื่องรวม ${r.maxRun} วัน เกินขีดจำกัด ${MAX_CONSEC_SHIFT} วัน`};}
+  if(ST.type==='day'||ST.type==='night'){const r=checkConsecShift(CU.id,ST.type,trial);if(!r.ok)return{ok:false,msg:`เวร${ST.type==='day'?'Day':'Night'} ต่อเนื่องรวม ${r.maxRun} วัน เกินขีดจำกัด ${MAX_CONSEC_SHIFT} วัน`};
+    const g=checkNightToDay(getMyAllDatesMap(CU.id),ST.type,trial);if(!g.ok)return{ok:false,msg:g.msg};}
+  const sc=checkSenior(CU.id,CU.role,ST.type,trial,reqs);if(!sc.ok)return sc;
   return{ok:true};
 }
 function getBlockedDates(y,m){
@@ -352,8 +490,10 @@ function getBlockedDates(y,m){
     const usedNow=getUsed(key,ST.type,CU.role);
     const maxQNow=ST.type==='off'?getOffQuota(CU.role,key):QUOTA[CU.role][ST.type];
     if(usedNow>=maxQNow&&!ST.sel.includes(key)){blocked.add(key);continue;}
-    if(ST.type==='day'||ST.type==='night'){if(!checkConsecShift(CU.id,ST.type,[...ST.sel,key]).ok){blocked.add(key);continue;}}
+    if(ST.type==='day'||ST.type==='night'){if(!checkConsecShift(CU.id,ST.type,[...ST.sel,key]).ok){blocked.add(key);continue;}
+      if(!checkNightToDay(map,ST.type,[...ST.sel,key]).ok){blocked.add(key);continue;}}
     if(ST.type==='off'){if(!checkConsecOff(CU.id,[...ST.sel,key]).ok){blocked.add(key);continue;}}
+    if(!checkSenior(CU.id,CU.role,ST.type,[...ST.sel,key],reqs).ok){blocked.add(key);continue;}
   }
   return blocked;
 }
@@ -383,7 +523,7 @@ function doLogin(){
   document.getElementById('main-screen').style.display='block';
   document.getElementById('tb-nm').textContent=f.name;
   document.getElementById('tb-rl').textContent=f.role==='admin'?'(Admin)':f.role==='nurse'?'พยาบาล (RN)':'ผู้ช่วยพยาบาล (PN)';
-  if(f.role==='admin')document.getElementById('tab-admin').style.display='';
+  if(f.role==='admin')['admin','quota','users'].forEach(t=>document.getElementById('tab-'+t).style.display='');
   initMainApp();
 }
 function doRegister(){
@@ -393,10 +533,17 @@ function doRegister(){
   if(!name||!username||!pass){el.innerHTML='<div class="al ae">กรุณากรอกข้อมูลให้ครบ</div>';return;}
   if(pass.length<4){el.innerHTML='<div class="al ae">รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร</div>';return;}
   if(users.find(u=>u.username===username)){el.innerHTML='<div class="al ae">Username นี้มีอยู่แล้ว</div>';return;}
-  const nu={id:'u'+Date.now(),username,password:pass,name,role,status:'pending'};
-  txList('nw_users',arr=>{if(arr.find(u=>u.username===username))return false;arr.push(nu);}).catch(e=>console.error(e));
-  el.innerHTML='<div class="al as">ลงทะเบียนสำเร็จ! รอ Admin อนุมัติก่อนใช้งาน</div>';
-  document.getElementById('rg-n').value='';document.getElementById('rg-u').value='';document.getElementById('rg-p').value='';
+  const nu={id:newId('u'),username,password:pass,name,role,status:'pending'};
+  // รอผลบันทึกจาก server ก่อนแจ้งว่าสำเร็จ และปิดปุ่มกันกดซ้ำ
+  const btn=document.getElementById('rg-btn');btn.disabled=true;
+  el.innerHTML='<div class="al ai">กำลังบันทึก...</div>';
+  const slow=setTimeout(()=>{el.innerHTML='<div class="al aw">ยังบันทึกไม่เสร็จ กรุณาตรวจสอบอินเทอร์เน็ตและอย่าเพิ่งปิดหน้านี้</div>';},10000);
+  txList('nw_users',arr=>{if(arr.find(u=>u.username===username))return false;arr.push(nu);}).then(res=>{
+    if(!res.committed){el.innerHTML='<div class="al ae">Username นี้มีอยู่แล้ว</div>';return;}
+    el.innerHTML='<div class="al as">ลงทะเบียนสำเร็จ! รอ Admin อนุมัติก่อนใช้งาน</div>';
+    document.getElementById('rg-n').value='';document.getElementById('rg-u').value='';document.getElementById('rg-p').value='';
+  }).catch(e=>{console.error(e);el.innerHTML='<div class="al ae">ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่</div>';})
+    .finally(()=>{clearTimeout(slow);btn.disabled=false;});
 }
 function doLogout(){
   CU=null;ST={type:'off',sel:[],miniY:TODAY.getFullYear(),miniM:TODAY.getMonth(),calY:TODAY.getFullYear(),calM:TODAY.getMonth()};
@@ -404,7 +551,7 @@ function doLogout(){
   document.getElementById('main-screen').style.display='none';
   document.getElementById('li-u').value='';document.getElementById('li-p').value='';
   document.getElementById('li-al').innerHTML='';
-  document.getElementById('tab-admin').style.display='none';
+  ['admin','quota','users'].forEach(t=>document.getElementById('tab-'+t).style.display='none');
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('tab-form').classList.add('active');
@@ -462,7 +609,7 @@ function buildFormPanel(){
       <span class="bx ${CU.role==='nurse'?'bnurse':'baide'}">${CU.role==='nurse'?'RN':'PN'}</span>
       <span style="font-weight:600">${CU.name}</span>
     </div>
-    <div class="rules-box">เงื่อนไข: <b>1 วัน ขอได้ 1 ประเภทเท่านั้น</b> · หยุดต่อเนื่อง ≤ <b>${MAX_CONSEC_OFF} วัน</b> · Day/Night ต่อเนื่อง ≤ <b>${MAX_CONSEC_SHIFT} วัน</b> · ✕ = เพิ่มไม่ได้</div>
+    <div class="rules-box">เงื่อนไข: <b>1 วัน ขอได้ 1 ประเภทเท่านั้น</b> · หยุดต่อเนื่อง ≤ <b>${MAX_CONSEC_OFF} วัน</b> · Day/Night ต่อเนื่อง ≤ <b>${MAX_CONSEC_SHIFT} วัน</b> · <b>หลังเวร Night ต้องเว้นอย่างน้อย 2 วันก่อนขึ้นเวร Day</b> · ✕ = เพิ่มไม่ได้<br><b>เฉพาะ Senior:</b> ทุกวันต้องเหลือ Senior อย่างน้อย <b>1 คนสำหรับเวร Day</b> และ <b>อีก 1 คนสำหรับเวร Night</b> (นับแยก RN / PN) วันที่ Senior จะไม่พอจะขึ้น ✕</div>
     <div class="fg"><label>เดือนที่ต้องการขอ</label><select id="f-ym" onchange="onYMChange()">${mOpts}</select></div>
     <div class="st">ประเภทคำขอ</div>
     <div class="tbt">
@@ -573,9 +720,11 @@ function submitReq(){
   }
   if(ST.type==='off'){const r=checkConsecOff(CU.id,ST.sel);if(!r.ok){showFormAlert(`วันหยุดต่อเนื่องรวม ${r.maxRun} วัน เกิน ${MAX_CONSEC_OFF} วัน`,'ae');return;}}
   if(ST.type==='day'||ST.type==='night'){const r=checkConsecShift(CU.id,ST.type,ST.sel);if(!r.ok){showFormAlert(`เวร${ST.type==='day'?'Day':'Night'} ต่อเนื่องรวม ${r.maxRun} วัน เกิน ${MAX_CONSEC_SHIFT} วัน`,'ae');return;}}
+  if(ST.type==='day'||ST.type==='night'){const g=checkNightToDay(getMyAllDatesMap(CU.id),ST.type,ST.sel);if(!g.ok){showFormAlert(g.msg,'ae');return;}}
+  const sc=checkSenior(CU.id,CU.role,ST.type,ST.sel,reqs);if(!sc.ok){showFormAlert(sc.msg,'ae');return;}
   const note=(document.getElementById('note-txt').value||'').trim();
   const now=new Date().toISOString();
-  const req={id:'R'+Date.now(),uid:CU.id,name:CU.name,role:CU.role,type:ST.type,dates:[...ST.sel],note,status:'approved',createdAt:now,approvedAt:now};
+  const req={id:newId('R'),uid:CU.id,name:CU.name,role:CU.role,type:ST.type,dates:[...ST.sel],note,status:'approved',createdAt:now,approvedAt:now};
   const tl=ST.type==='off'?'หยุด':ST.type==='day'?'เวร Day':'เวร Night';
   let failMsg='';
   showFormAlert('กำลังบันทึก...','ai');
@@ -590,10 +739,18 @@ function submitReq(){
       const maxQ=req.type==='off'?getOffQuota(req.role,key):QUOTA[req.role][req.type];
       if(used>=maxQ){failMsg=`โควต้า${tl}วันที่ ${fs(key)} เต็มแล้ว (${used}/${maxQ})`;return false;}
     }
+    const same=new Set(req.dates);arr.filter(r=>r.status==='approved'&&r.uid===req.uid&&r.type===req.type&&r.dates).forEach(r=>r.dates.forEach(d=>same.add(d)));
+    const run=calcConsec(same),maxRun=req.type==='off'?MAX_CONSEC_OFF:MAX_CONSEC_SHIFT;
+    if(run>maxRun){failMsg=`${tl} ต่อเนื่องรวม ${run} วัน เกิน ${maxRun} วัน`;return false;}
+    if(req.type==='day'||req.type==='night'){
+      const m=new Map();arr.filter(r=>r.status==='approved'&&r.uid===req.uid&&r.dates).forEach(r=>r.dates.forEach(d=>m.set(d,r.type)));
+      const g=checkNightToDay(m,req.type,req.dates);if(!g.ok){failMsg=g.msg;return false;}
+    }
+    const s2=checkSenior(req.uid,req.role,req.type,req.dates,arr);if(!s2.ok){failMsg=s2.msg;return false;}
     arr.push(req);
   }).then(res=>{
     if(!res.committed){showFormAlert(failMsg||'บันทึกไม่สำเร็จ กรุณาลองใหม่','ae');ST.sel=[];renderMiniCal();renderSelPreview();renderConsecInfo();return;}
-    addLog({id:'L'+Date.now(),act:'ขอเวร',rid:req.id,uid:req.uid,name:req.name,role:req.role,type:req.type,dates:[...req.dates],note,status:'approved',ts:now});
+    addLog({id:newId('L'),act:'ขอเวร',rid:req.id,uid:req.uid,name:req.name,role:req.role,type:req.type,dates:[...req.dates],note,status:'approved',ts:now});
     showFormAlert(`อนุมัติอัตโนมัติ! ขอ${tl} ${req.dates.length} วัน เรียบร้อย`,'as');
     ST.sel=[];const n=document.getElementById('note-txt');if(n)n.value='';
     renderMiniCal();renderSelPreview();renderConsecInfo();renderQuotaInfo();renderMyReqs();
@@ -612,11 +769,11 @@ function renderMyReqs(){
     </div>`).join('');
 }
 function cancelReq(id){
-  const r=reqs.find(x=>x.id===id);if(!r||r.uid!==CU.id)return;
+  const r=reqs.find(x=>x.id===id&&x.uid===CU.id);if(!r)return;
   const at=new Date().toISOString();
-  txList('nw_reqs',arr=>{const x=arr.find(q=>q.id===id);if(!x)return false;x.status='cancelled';x.cancelledAt=at;}).then(res=>{
+  txList('nw_reqs',arr=>{const x=arr.find(q=>q.id===id&&q.uid===r.uid);if(!x)return false;x.status='cancelled';x.cancelledAt=at;}).then(res=>{
     if(!res.committed){showFormAlert('ยกเลิกไม่สำเร็จ กรุณาลองใหม่','ae');return;}
-    addLog({id:'L'+Date.now(),act:'ยกเลิก',rid:r.id,uid:CU.id,name:CU.name,role:CU.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',ts:at});
+    addLog({id:newId('L'),act:'ยกเลิก',rid:r.id,uid:CU.id,name:CU.name,role:CU.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',ts:at});
     showFormAlert('ยกเลิกคำขอแล้ว','as');renderMiniCal();renderQuotaInfo();renderConsecInfo();renderMyReqs();
   }).catch(e=>{console.error(e);showFormAlert('ยกเลิกไม่สำเร็จ (เชื่อมต่อไม่ได้)','ae');});
 }
@@ -638,10 +795,12 @@ function rcal(){
       if(rs.length){const e=document.createElement('div');e.className='ce '+t;e.textContent=`${t==='off'?'หยุด':t==='day'?'Day':'Night'}: ${rs.length}`;e.title=rs.map(r=>r.name).join(', ');cell.appendChild(e);}});
     g.appendChild(cell);
   }
-  const key2=dk(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()),el=document.getElementById('quota-today');
-  function qr(l,t,role,mx){const u=t==='off'?reqs.filter(r=>r.status==='approved'&&r.role===role&&r.type===t&&r.dates.includes(key2)).length:reqs.filter(r=>r.status==='approved'&&r.type===t&&r.dates.includes(key2)).length,pct=Math.min(100,Math.round(u/mx*100)),c=pct>=100?'fl':pct>=80?'wn':'ok';
-    return `<div class="qb"><div class="ql"><span>${l}</span><span>${u}/${mx}</span></div><div class="qt"><div class="qf ${c}" style="width:${pct}%"></div></div></div>`;}
-  el.innerHTML=`<div style="font-size:11px;color:#666;margin-bottom:5px">วันนี้ ${TODAY.getDate()} ${TM[TODAY.getMonth()]} ${TODAY.getFullYear()+543}</div>`+
+  const pick=document.getElementById('quota-date');
+  if(!pick.value)pick.value=dk(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate());
+  const key2=pick.value,el=document.getElementById('quota-today'),kp=key2.split('-').map(Number);
+  function qr(l,t,role,mx){const u=getUsed(key2,t,role),pct=Math.min(100,Math.round(u/mx*100)),c=pct>=100?'fl':pct>=80?'wn':'ok';
+    return `<div class="qb"><div class="ql"><span>${l}</span><span>ขอแล้ว ${u} คน / โควต้า ${mx}</span></div><div class="qt"><div class="qf ${c}" style="width:${pct}%"></div></div></div>`;}
+  el.innerHTML=`<div style="font-size:11px;color:#666;margin-bottom:5px">วันที่ ${kp[2]} ${TM[kp[1]-1]} ${kp[0]+543}</div>`+
     '<div style="font-size:11px;font-weight:600;margin-bottom:3px">พยาบาล (RN)</div>'+qr('หยุด','off','nurse',getOffQuota('nurse',key2))+qr('Day','day','nurse',7)+qr('Night','night','nurse',6)+
     '<div style="font-size:11px;font-weight:600;margin:6px 0 3px">ผู้ช่วยพยาบาล (PN)</div>'+qr('หยุด','off','aide',getOffQuota('aide',key2))+qr('Day','day','aide',4)+qr('Night','night','aide',4);
 }
@@ -732,12 +891,82 @@ function adminCancelReq(id){
   const now=new Date().toISOString();
   txList('nw_reqs',arr=>{const x=arr.find(q=>q.id===id);if(!x)return false;x.status='cancelled';x.cancelledAt=now;x.cancelledBy='admin';}).then(res=>{
     if(!res.committed){alert('ยกเลิกไม่สำเร็จ กรุณาลองใหม่');return;}
-    addLog({id:'L'+Date.now(),act:'Admin ยกเลิกอนุมัติ',rid:r.id,uid:r.uid,name:r.name,role:r.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',cancelledBy:'admin',ts:now});
+    addLog({id:newId('L'),act:'Admin ยกเลิกอนุมัติ',rid:r.id,uid:r.uid,name:r.name,role:r.role,type:r.type,dates:[...r.dates],note:r.note||'',status:'cancelled',cancelledBy:'admin',ts:now});
     renderAdminReqs();
   }).catch(e=>{console.error(e);alert('ยกเลิกไม่สำเร็จ (เชื่อมต่อไม่ได้)');});
 }
 
+function renderQuotaEditor(cfg){
+  const c=cfg||offQuotaCfg;
+  const ed=document.getElementById('quota-editor');if(!ed)return;
+  const inp=(r,i)=>`<input type="number" min="0" max="99" step="1" id="oq-${r}-${i}" value="${c[r][i]}" style="width:64px;padding:5px 6px;border:1px solid #ccc;border-radius:6px;text-align:center;font-size:13px">`;
+  ed.innerHTML=`<table class="utbl"><thead><tr><th>วัน</th><th style="text-align:center">พยาบาล (RN)<br><span style="font-weight:400;color:#888">คน/วัน</span></th><th style="text-align:center">ผู้ช่วยพยาบาล (PN)<br><span style="font-weight:400;color:#888">คน/วัน</span></th></tr></thead><tbody>${
+    DOW_ORDER.map(i=>`<tr><td>${DOW_NAME[i]}</td><td style="text-align:center">${inp('nurse',i)}</td><td style="text-align:center">${inp('aide',i)}</td></tr>`).join('')
+  }</tbody></table>`;
+}
+function readQuotaForm(){
+  const out={nurse:[],aide:[]};
+  for(const r of ['nurse','aide']){
+    for(let i=0;i<7;i++){
+      const el=document.getElementById(`oq-${r}-${i}`);
+      const raw=el?el.value.trim():'';
+      const n=Number(raw);
+      if(raw===''||!Number.isInteger(n)||n<0||n>99)return{err:`ค่าโควต้า ${r==='nurse'?'RN':'PN'} วัน${DOW_NAME[i]} ต้องเป็นจำนวนเต็ม 0–99`};
+      out[r][i]=n;
+    }
+  }
+  return{cfg:out};
+}
+function resetOffQuotaForm(){renderQuotaEditor(DEFAULT_OFF_QUOTA);const a=document.getElementById('quota-alert');if(a)a.innerHTML='<div class="al aw">แสดงค่าเริ่มต้นในช่องแล้ว — กด "บันทึกโควต้า" เพื่อใช้งานจริง</div>';}
+// นับวัน/คนที่หยุดอยู่แล้วเกินโควต้าใหม่ (เฉพาะวันนี้เป็นต้นไป)
+function countOverNewQuota(cfg){
+  const todayKey=dk(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate());
+  const cnt={};
+  reqs.filter(r=>r.status==='approved'&&r.type==='off'&&r.dates).forEach(r=>r.dates.forEach(d=>{if(d>=todayKey){const k=r.role+'|'+d;cnt[k]=(cnt[k]||0)+1;}}));
+  return Object.keys(cnt).filter(k=>{const [role,d]=k.split('|');return cnt[k]>offQuotaOf(cfg,role,d);}).length;
+}
+function saveOffQuota(){
+  if(!CU||CU.role!=='admin')return;
+  const a=document.getElementById('quota-alert');
+  const res=readQuotaForm();
+  if(res.err){a.innerHTML=`<div class="al ae">${res.err}</div>`;return;}
+  const nc=res.cfg,changes=[];
+  ['nurse','aide'].forEach(r=>{for(let i=0;i<7;i++){if(nc[r][i]!==offQuotaCfg[r][i])changes.push(`${r==='nurse'?'RN':'PN'} วัน${DOW_NAME[i]}: ${offQuotaCfg[r][i]} → ${nc[r][i]}`);}});
+  if(!changes.length){a.innerHTML='<div class="al aw">ไม่มีการเปลี่ยนแปลงโควต้า</div>';return;}
+  const over=countOverNewQuota(nc);
+  const msg='ยืนยันบันทึกโควต้าหยุดใหม่?\n\n'+changes.join('\n')+(over?`\n\n⚠️ มี ${over} วัน/กลุ่ม ที่มีคนหยุดไปแล้วเกินโควต้าใหม่ (คำขอเดิมยังอยู่ แต่จะขอเพิ่มในวันนั้นไม่ได้)`:'');
+  if(!confirm(msg))return;
+  const obj={nurse:{},aide:{}};
+  ['nurse','aide'].forEach(r=>{for(let i=0;i<7;i++)obj[r][i]=nc[r][i];});
+  a.innerHTML='<div class="al ai">กำลังบันทึก...</div>';
+  DB.ref('nw_settings/offQuota').set(obj).then(()=>{
+    DB.ref('nw_quota_log').push({ts:new Date().toISOString(),by:CU.name,changes:changes}).catch(e=>console.error(e));
+    a.innerHTML=`<div class="al as">บันทึกโควต้าแล้ว (${changes.length} รายการ)${over?` · มี ${over} วัน/กลุ่มที่เกินโควต้าใหม่`:''}</div>`;
+  }).catch(e=>{console.error(e);a.innerHTML='<div class="al ae">บันทึกไม่สำเร็จ (เชื่อมต่อไม่ได้) กรุณาลองใหม่</div>';});
+}
+function renderQuotaHist(){
+  const el=document.getElementById('quota-hist');if(!el)return;
+  if(!quotaHist.length){el.innerHTML='';return;}
+  el.innerHTML='<div class="st" style="margin-top:4px">ประวัติการปรับโควต้า</div>'+quotaHist.map(h=>{
+    const t=new Date(h.ts);
+    const ts=`${t.getDate()}/${t.getMonth()+1}/${t.getFullYear()+543} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
+    return `<div style="font-size:11px;padding:6px 9px;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:4px"><b>${ts}</b> · ${h.by||'-'}<div style="color:#666;margin-top:2px">${(h.changes||[]).join(' · ')}</div></div>`;
+  }).join('');
+}
+// แจ้งเตือนเฉพาะเดือนที่ยังไม่เลยวันที่ 1 ของเดือนนั้น
+function isWarnDate(d){return d.slice(0,8)+'01'>=dk(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate());}
+function renderGapAlert(){
+  const list=findNightGapDay(reqs).filter(p=>isWarnDate(p.day)).sort((a,b)=>a.night.localeCompare(b.night));
+  const card=document.getElementById('gap-card'),el=document.getElementById('gap-list');
+  if(!card||!el)return;
+  if(!list.length){card.style.display='none';el.innerHTML='';return;}
+  card.style.display='block';
+  el.innerHTML=list.map(p=>`<div style="padding:7px 9px;border:1px solid #FAC775;background:#FFF8EC;border-radius:8px;margin-bottom:5px;font-size:11px"><span class="bx ${p.role==='nurse'?'bnurse':'baide'}">${p.role==='nurse'?'RN':'PN'}</span> <b>${p.name}</b> — Night ${fs(p.night)} · ${p.step===1?'<b>Day ติดกันวันถัดไป</b>':`วันที่ ${fs(p.mid)} ${p.midType==='off'?'(ขอหยุดไว้)':'<b>(ไม่ได้ขอหยุด)</b>'}`} · Day ${fs(p.day)}</div>`).join('');
+}
 function radmin(){
+  // ไม่วาดตารางโควต้าใหม่ที่นี่ — radmin() ถูกเรียกเมื่อข้อมูลบุคลากรเปลี่ยน จะทำให้ค่าที่ Admin กำลังพิมพ์หาย (วาดตอนเปิดแท็บใน sw())
+  renderQuotaHist();
+  renderGapAlert();renderSeniorAlert();
   upPending();
   const pending=users.filter(u=>u.status==='pending');
   document.getElementById('pending-list').innerHTML=!pending.length?'<p style="color:#666;font-size:12px">ไม่มีบัญชีรออนุมัติ</p>':
@@ -746,11 +975,14 @@ function radmin(){
       <div style="flex:1"><div style="font-weight:600">${u.name}</div><div style="font-size:10px;color:#666">${u.username}</div></div>
       <button class="btn bs bg" onclick="approveU('${u.id}')">อนุมัติ</button>
       <button class="btn bs bd" onclick="rejectU('${u.id}')">ปฏิเสธ</button></div>`).join('');
-  const active=users.filter(u=>u.role!=='admin');
-  document.getElementById('user-table').innerHTML=`<table class="utbl"><thead><tr><th>ชื่อ</th><th>Username</th><th>Password</th><th>ประเภท</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
+  const rf=document.getElementById('user-rf').value;
+  const active=users.filter(u=>u.role!=='admin'&&(rf==='all'||u.role===rf)).sort((a,b)=>(a.role===b.role?0:a.role==='nurse'?-1:1));
+  const cnt=['nurse','aide'].filter(r=>rf==='all'||r===rf).map(r=>`${r==='nurse'?'RN':'PN'} ${active.filter(u=>u.role===r).length} คน (Senior ${active.filter(u=>u.role===r&&u.senior).length})`).join(' · ');
+  document.getElementById('user-table').innerHTML=`<div style="font-size:11px;color:#666;margin-bottom:6px">${cnt}</div><table class="utbl"><thead><tr><th>ชื่อ</th><th>Username</th><th>Password</th><th>ประเภท</th><th>Senior</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
     ${active.map(u=>`<tr><td>${u.name}</td><td style="color:#666">${u.username}</td>
       <td style="color:#666;font-family:monospace">${u.password||'-'}</td>
       <td><span class="bx ${u.role==='nurse'?'bnurse':'baide'}">${u.role==='nurse'?'RN':'PN'}</span></td>
+      <td><label style="display:flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;margin:0" ${u.senior?'checked':''} onchange="setSenior('${u.id}',this.checked)"> Sr. ${u.role==='nurse'?'RN':'PN'}</label></td>
       <td><span class="bx ${u.status==='active'?'bapr':u.status==='pending'?'bday':'bcan'}">${u.status==='active'?'ใช้งาน':u.status==='pending'?'รออนุมัติ':'ปิดใช้'}</span></td>
       <td style="display:flex;gap:4px;flex-wrap:wrap">
         ${u.status==='active'?`<button class="btn bs" onclick="toggleU('${u.id}')">ปิดใช้</button>`:''}
@@ -758,16 +990,16 @@ function radmin(){
         <button class="btn bs bd" onclick="delU('${u.id}')">ลบ</button>
       </td></tr>`).join('')}</tbody></table>`;
 }
-function approveU(id){const u=users.find(x=>x.id===id);if(u){u.status='active';sv('nw_users',users);radmin();upPending();}}
-function rejectU(id){if(!confirm('ปฏิเสธและลบบัญชีนี้?'))return;users=users.filter(u=>u.id!==id);sv('nw_users',users);radmin();upPending();}
-function toggleU(id){const u=users.find(x=>x.id===id);if(u){u.status=u.status==='active'?'disabled':'active';sv('nw_users',users);radmin();}}
-function delU(id){if(!confirm('ยืนยันลบบุคลากรนี้?'))return;users=users.filter(u=>u.id!==id);sv('nw_users',users);radmin();}
+function approveU(id){editUser(id,x=>{x.status='active';});}
+function rejectU(id){if(!confirm('ปฏิเสธและลบบัญชีนี้?'))return;editUser(id,(x,arr,i)=>{arr.splice(i,1);});}
+function toggleU(id){const u=users.find(x=>x.id===id);if(!u)return;const st=u.status==='active'?'disabled':'active';editUser(id,x=>{x.status=st;});}
+function delU(id){if(!confirm('ยืนยันลบบุคลากรนี้?'))return;editUser(id,(x,arr,i)=>{arr.splice(i,1);});}
 function sw(t){
-  const tabs=['form','calendar','summary','log','admin'];
+  const tabs=['form','calendar','summary','log','admin','quota','users'];
   document.querySelectorAll('.tab').forEach((el,i)=>{if(tabs[i])el.classList.toggle('active',tabs[i]===t);});
   document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
   const p=document.getElementById('panel-'+t);if(p)p.classList.add('active');
-  if(t==='calendar')rcal();if(t==='summary')rsum();if(t==='log')rlog();if(t==='admin'){radmin();initAdminReqFilter();renderAdminReqs();}
+  if(t==='calendar')rcal();if(t==='summary')rsum();if(t==='log')rlog();if(t==='quota')renderQuotaEditor();if(t==='quota'||t==='users')radmin();if(t==='admin'){radmin();initAdminReqFilter();renderAdminReqs();}
 }
 function expXL(){
   if(typeof XLSX==='undefined'){alert('กรุณารอสักครู่...');return;}
